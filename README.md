@@ -7,7 +7,7 @@ Browse tested recipes, watch video tutorials, explore the food gallery and manag
 
 ## Project Summary
 
-**Food Paradise** is a complete food-blogging platform: recipes with ingredients and step-by-step instructions, a filterable food gallery, a working contact form, user accounts with a "loved recipes" collection, and a full admin dashboard with CRUD for recipes, gallery, services, messages and users.
+**Food Paradise** is a complete food-blogging platform: recipes with ingredients and step-by-step instructions, a filterable food gallery, a services page with member booking, a working contact form, user accounts with a "loved recipes" collection, and a full admin dashboard with CRUD for recipes, gallery, services, bookings, messages and users.
 
 Built with plain **PHP + MySQL** (no framework) on the front end with hand-crafted modern HTML/CSS/JS — no build step required.
 
@@ -29,14 +29,17 @@ Built with plain **PHP + MySQL** (no framework) on the front end with hand-craft
 - 🍳 **Recipe pages** — ingredients list, numbered steps, prep/cook time, servings, difficulty, view counter, video and article links
 - ❤️ **Likes** — signed-in users can love recipes and keep them in **My Kitchen** (their dashboard)
 - 📸 **Gallery** — database-driven, category-filterable, with a keyboard-accessible lightbox
+- 🛎️ **Services & booking** — a public **Services** page listing what we offer (description, provider, price, duration, payment method); signed-in members pick a date and time slot to book. Every booking starts as **Pending** and only becomes **Confirmed** once an administrator approves it. Members can change a booking's date/time — which sends it back to Pending for approval again — or cancel it. Guests are sent to sign in first and returned straight to the booking form
+- 👤 **Profile dashboard** — members can view their account summary and service bookings (with approval status), update their username/email, change their password, reschedule bookings and cancel pending or confirmed bookings
 - 🔐 **Accounts** — sign in / sign up with modern password hashing, CSRF protection and session hardening
 - 🧾 **PDF receipt** — admins can export the services list to PDF
 
 ### Admin dashboard (`admin/`)
-- 📊 Statistics overview (recipes, views, likes, members, unread messages)
+- 📊 Statistics overview (recipes, views, likes, members, services, bookings, unread messages)
 - 🍽️ **Recipes CRUD** — create, edit, delete, with validated image upload
 - 📷 **Gallery CRUD** — upload and manage gallery photos
-- 🔔 **Services CRUD** — the original services/bookings manager (now secured)
+- 🔔 **Services CRUD** — create and edit services (name, description, provider, price, duration, payment method, icon or photo), show/hide them on the public page, or delete them
+- 📅 **Bookings** — approve pending requests, see every booking with customer details (and whether the member rescheduled it), set status to confirmed / completed / cancelled, search and filter by status
 - ✉️ **Messages inbox** — read/unread, delete
 - 👥 **Users** — promote/demote admins, delete accounts (self-lockout prevented)
 
@@ -71,7 +74,8 @@ Built with plain **PHP + MySQL** (no framework) on the front end with hand-craft
 
 ### Upgrading an existing installation
 **Do not** re-import the SQL file. Just replace the code and run `upgrade.php` once (from localhost or the CLI). It:
-- adds the new tables without touching your data,
+- adds the new tables without touching your data (`recipes`, `recipe_likes`, `gallery_items`, `contact_messages`, `services`, `service_bookings`),
+- carries the original services list from the legacy `members` table into `services` (only when `services` is empty — existing services are never overwritten),
 - adds `role` / `created_at` columns to `users`,
 - sets up an administrator account (see below),
 - seeds recipes/gallery only if those tables are empty.
@@ -90,17 +94,19 @@ Built with plain **PHP + MySQL** (no framework) on the front end with hand-craft
 ├── recipes.php            Browse / search / filter / sort recipes
 ├── recipe.php             Recipe detail page
 ├── gallery.php            Filterable gallery + lightbox
+├── services.php           Public services list + member booking
 ├── sign.php               Sign in / create account
 ├── login.php              Sign-in handler
 ├── signup.php             Registration handler
 ├── welcome.php            Member dashboard ("My Kitchen")
+├── profile.php            Member profile dashboard (details, password, bookings)
 ├── contact.php            Contact form handler
 ├── like.php               AJAX like toggle
 ├── logout.php             Sign out
 ├── print_pdf.php          Services PDF receipt (admin only)
 ├── upgrade.php            One-time DB migration — delete after running
 ├── food_paradise.sql      Fresh-install schema
-├── admin/                 Admin dashboard (recipes, gallery, services, messages, users)
+├── admin/                 Admin dashboard (recipes, gallery, services, bookings, messages, users)
 ├── includes/              Config, DB layer, auth/CSRF, helpers, templates, seed data
 ├── css/                   style.css (public), auth.css, admin.css
 ├── js/                    main.js (public, vanilla JS)

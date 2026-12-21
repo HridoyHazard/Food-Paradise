@@ -31,11 +31,12 @@ require __DIR__ . '/includes/header.php';
     <div class="welcome-hero reveal">
       <div>
         <span class="eyebrow">My Kitchen</span>
-        <h1 style="font-size:clamp(1.9rem,4vw,2.8rem);">Hey <?= e($user['username']) ?>, what are we cooking today?</h1>
+        <h1 class="welcome-hero__title">Hey <?= e($user['username']) ?>, what are we cooking today?</h1>
         <p class="muted">Member since <?= e(date('F Y', strtotime($user['created_at'] ?: 'now'))) ?></p>
       </div>
       <div class="welcome-hero__actions">
         <a class="btn btn--primary" href="<?= url('recipes.php') ?>">Browse Recipes</a>
+        <a class="btn btn--ghost" href="<?= url('profile.php') ?>"><i class="fa-solid fa-id-card"></i> My Profile</a>
         <?php if ($user['role'] === 'admin'): ?>
           <a class="btn btn--ghost" href="<?= url('admin/index.php') ?>"><i class="fa-solid fa-gauge-high"></i> Admin Dashboard</a>
         <?php endif; ?>
@@ -81,8 +82,14 @@ require __DIR__ . '/includes/header.php';
     background: var(--card); border-radius: var(--radius);
     padding: 2.4rem 2.2rem; box-shadow: var(--shadow-sm);
   }
+  .welcome-hero__title { font-size: clamp(1.9rem, 4vw, 2.8rem); }
   .welcome-hero__actions { display: flex; gap: .8rem; flex-wrap: wrap; }
-  @media (max-width: 700px) { .welcome-hero__actions { width: 100%; } }
+  @media (max-width: 700px) {
+    .welcome-hero { padding: 1.6rem 1.3rem; gap: 1.2rem; }
+    .welcome-hero__title { font-size: 1.55rem; }
+    .welcome-hero__actions { width: 100%; }
+    .welcome-hero__actions .btn { flex: 1 1 auto; }
+  }
 </style>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

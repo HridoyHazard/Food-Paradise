@@ -45,6 +45,16 @@
     }
   });
 
+  /* Success alerts fade away on their own so they don't cover content */
+  document.querySelectorAll('.alert--success').forEach(function (alert) {
+    setTimeout(function () {
+      if (!alert.isConnected) return;
+      alert.style.transition = 'opacity .3s ease';
+      alert.style.opacity = '0';
+      setTimeout(function () { alert.remove(); }, 320);
+    }, 6000);
+  });
+
   /* ---------- Reveal on scroll (replaces AOS dependency) ---------- */
   var revealEls = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window && revealEls.length) {
@@ -141,6 +151,15 @@
         }
       })
       .catch(function () { /* silent — user can retry */ });
+  });
+
+  /* ---------- Delete / cancel confirmations ---------- */
+  document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      if (!window.confirm(form.getAttribute('data-confirm'))) {
+        e.preventDefault();
+      }
+    });
   });
 
   /* ---------- Dropdown: tap support on touch devices ---------- */

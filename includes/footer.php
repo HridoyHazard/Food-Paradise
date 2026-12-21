@@ -4,7 +4,7 @@
   <div class="container site-footer__grid">
     <div class="site-footer__brand">
       <a href="<?= url('index.php') ?>" class="brand brand--light">
-        <img src="<?= url('img/logo1.png') ?>" alt="" class="brand__logo">
+        <img src="<?= url('img/logo-mark.png') ?>" alt="" class="brand__logo">
         <span class="brand__name">Food<em>Paradise</em></span>
       </a>
       <p>Recipes, articles and food culture from around the world — helping you cook delicious meals with less stress and more joy.</p>
@@ -21,6 +21,7 @@
       <a href="<?= url('index.php') ?>#home">Home</a>
       <a href="<?= url('recipes.php') ?>">All Recipes</a>
       <a href="<?= url('gallery.php') ?>">Food Gallery</a>
+      <a href="<?= url('services.php') ?>">Services &amp; Booking</a>
       <a href="<?= url('index.php') ?>#about">About Us</a>
       <a href="<?= url('index.php') ?>#contact">Contact</a>
     </nav>

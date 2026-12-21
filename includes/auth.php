@@ -127,6 +127,62 @@ function register_user(string $username, string $email, string $password): array
     return ['ok' => true];
 }
 
+/**
+ * Update a user's own username and email.
+ * @return array{ok:bool,error?:string}
+ */
+function update_user_profile(int $userId, string $username, string $email): array
+{
+    $username = trim($username);
+    $email    = trim($email);
+
+    if (mb_strlen($username) < 3 || mb_strlen($username) > 50) {
+        return ['ok' => false, 'error' => 'Username must be 3–50 characters.'];
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 200) {
+        return ['ok' => false, 'error' => 'Please enter a valid email address.'];
+    }
+    if (db_one('SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1', [$email, $userId])) {
+        return ['ok' => false, 'error' => 'That email is already registered to another account.'];
+    }
+    if (db_one('SELECT id FROM users WHERE username = ? AND id <> ? LIMIT 1', [$username, $userId])) {
+        return ['ok' => false, 'error' => 'That username is already taken.'];
+    }
+
+    db_exec('UPDATE users SET username = ?, email = ? WHERE id = ?', [$username, $email, $userId]);
+    return ['ok' => true];
+}
+
+/**
+ * Change a user's password after verifying their current one.
+ * @return array{ok:bool,error?:string}
+ */
+function change_user_password(int $userId, string $current, string $new): array
+{
+    if ($current === '' || $new === '') {
+        return ['ok' => false, 'error' => 'Please fill in your current and new password.'];
+    }
+    $row = db_one('SELECT password FROM users WHERE id = ?', [$userId]);
+    if (!$row) {
+        return ['ok' => false, 'error' => 'Account not found.'];
+    }
+
+    $valid = password_verify($current, $row['password']);
+    if (!$valid && preg_match('/^[0-9a-f]{32}$/i', $row['password']) && hash_equals($row['password'], md5($current))) {
+        $valid = true; // legacy MD5 hash
+    }
+    if (!$valid) {
+        return ['ok' => false, 'error' => 'Your current password is incorrect.'];
+    }
+    if (strlen($new) < 8) {
+        return ['ok' => false, 'error' => 'New password must be at least 8 characters.'];
+    }
+
+    db_exec('UPDATE users SET password = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $userId]);
+    session_regenerate_id(true);
+    return ['ok' => true];
+}
+
 function logout_user(): void
 {
     $_SESSION = [];

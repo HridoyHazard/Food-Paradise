@@ -5,14 +5,18 @@
  */
 require __DIR__ . '/includes/bootstrap.php';
 
+$next = safe_next_path($_GET['next'] ?? '');
+
 if (is_logged_in()) {
-    redirect(url('welcome.php'));
+    redirect($next ?? url('welcome.php'));
 }
 
 $mode      = ($_GET['mode'] ?? '') === 'signup' ? 'signup' : 'signin';
 $authError = $_SESSION['auth_error'] ?? '';
 $old       = $_SESSION['auth_old'] ?? ['username' => '', 'email' => ''];
 unset($_SESSION['auth_error'], $_SESSION['auth_old']);
+$signInUrl = url('sign.php' . ($next ? '?next=' . urlencode($next) : ''));
+$signUpUrl = url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) : ''));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -32,7 +36,7 @@ unset($_SESSION['auth_error'], $_SESSION['auth_old']);
 <div class="auth-card">
   <div class="auth-panel">
     <a href="<?= url('index.php') ?>" class="brand brand--light">
-      <img src="<?= url('img/logo1.png') ?>" alt="" class="brand__logo">
+      <img src="<?= url('img/logo-mark.png') ?>" alt="" class="brand__logo">
       <span class="brand__name">Food<em>Paradise</em></span>
     </a>
     <h1>Good food,<br>great people.</h1>
@@ -51,15 +55,19 @@ unset($_SESSION['auth_error'], $_SESSION['auth_old']);
     <?php if ($authError): ?>
       <div class="alert alert--error" role="alert"><?= e($authError) ?></div>
     <?php endif; ?>
+    <?php if ($next && !$authError): ?>
+      <p class="muted" style="margin:0 0 1rem;font-size:.9rem;">Please sign in or create an account to continue.</p>
+    <?php endif; ?>
 
     <div class="auth-tabs" role="tablist">
-      <a class="auth-tab<?= $mode === 'signin' ? ' is-active' : '' ?>" href="<?= url('sign.php') ?>">Sign In</a>
-      <a class="auth-tab<?= $mode === 'signup' ? ' is-active' : '' ?>" href="<?= url('sign.php?mode=signup') ?>">Create Account</a>
+      <a class="auth-tab<?= $mode === 'signin' ? ' is-active' : '' ?>" href="<?= e($signInUrl) ?>">Sign In</a>
+      <a class="auth-tab<?= $mode === 'signup' ? ' is-active' : '' ?>" href="<?= e($signUpUrl) ?>">Create Account</a>
     </div>
 
     <?php if ($mode === 'signin'): ?>
       <form action="<?= url('login.php') ?>" method="POST" class="auth-form" novalidate>
         <?= csrf_field() ?>
+        <?php if ($next): ?><input type="hidden" name="next" value="<?= e($next) ?>"><?php endif; ?>
         <h2>Welcome back</h2>
         <p class="muted">Sign in to your account to continue.</p>
         <div class="form-group">
@@ -72,11 +80,12 @@ unset($_SESSION['auth_error'], $_SESSION['auth_old']);
           <input type="password" id="login-password" name="password" required autocomplete="current-password">
         </div>
         <button type="submit" class="btn btn--primary btn--block">Sign In</button>
-        <p class="auth-swap">New here? <a href="<?= url('sign.php?mode=signup') ?>">Create a free account</a></p>
+        <p class="auth-swap">New here? <a href="<?= e($signUpUrl) ?>">Create a free account</a></p>
       </form>
     <?php else: ?>
       <form action="<?= url('signup.php') ?>" method="POST" class="auth-form" novalidate>
         <?= csrf_field() ?>
+        <?php if ($next): ?><input type="hidden" name="next" value="<?= e($next) ?>"><?php endif; ?>
         <h2>Create account</h2>
         <p class="muted">Join Food Paradise — it takes less than a minute.</p>
         <div class="form-group">
@@ -97,7 +106,7 @@ unset($_SESSION['auth_error'], $_SESSION['auth_old']);
           <p class="form-hint">At least 8 characters.</p>
         </div>
         <button type="submit" class="btn btn--primary btn--block">Create Account</button>
-        <p class="auth-swap">Already a member? <a href="<?= url('sign.php') ?>">Sign in instead</a></p>
+        <p class="auth-swap">Already a member? <a href="<?= e($signInUrl) ?>">Sign in instead</a></p>
       </form>
     <?php endif; ?>
   </div>

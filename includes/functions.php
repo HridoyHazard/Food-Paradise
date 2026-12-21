@@ -113,6 +113,8 @@ function content_tables_ready(): bool
         db_val('SELECT 1 FROM recipes LIMIT 1');
         db_val('SELECT 1 FROM gallery_items LIMIT 1');
         db_val('SELECT 1 FROM contact_messages LIMIT 1');
+        db_val('SELECT 1 FROM services LIMIT 1');
+        db_val('SELECT 1 FROM service_bookings LIMIT 1');
         return $ready = true;
     } catch (Throwable $e) {
         return $ready = false;
@@ -144,6 +146,116 @@ function upgrade_notice(): string
         . 'This installation needs a one-time database upgrade — open '
         . '<a href="' . e(url('upgrade.php')) . '">upgrade.php</a> to finish the setup.'
         . '<button type="button" class="alert__close" aria-label="Dismiss">&times;</button></div>';
+}
+
+/**
+ * Cancel one of a user's own service bookings (pending or confirmed only).
+ * @return array{ok:bool,error?:string}
+ */
+function cancel_service_booking(int $bookingId, int $userId): array
+{
+    $booking = db_one('SELECT id, status FROM service_bookings WHERE id = ? AND user_id = ?', [$bookingId, $userId]);
+    if (!$booking) {
+        return ['ok' => false, 'error' => 'That booking could not be found.'];
+    }
+    if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+        return ['ok' => false, 'error' => 'Only pending or confirmed bookings can be cancelled.'];
+    }
+    db_exec('UPDATE service_bookings SET status = "cancelled", updated_at = NOW() WHERE id = ? AND user_id = ?',
+        [$bookingId, $userId]);
+    return ['ok' => true];
+}
+
+/**
+ * Change the date/time of one of a user's own bookings.
+ * Any change sends the booking back to "pending" so an administrator
+ * has to approve it again.
+ *
+ * @return array{ok:bool,error?:string}
+ */
+function reschedule_service_booking(int $bookingId, int $userId, string $date, string $slot, string $notes): array
+{
+    $booking = db_one('SELECT id, service_id, status FROM service_bookings WHERE id = ? AND user_id = ?',
+        [$bookingId, $userId]);
+    if (!$booking) {
+        return ['ok' => false, 'error' => 'That booking could not be found.'];
+    }
+    if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+        return ['ok' => false, 'error' => 'Only pending or confirmed bookings can be changed.'];
+    }
+
+    $today   = new DateTime('today');
+    $maxDate = (new DateTime('today'))->modify('+365 days');
+    $dateObj = DateTime::createFromFormat('!Y-m-d', $date);
+    if (!$dateObj || $dateObj->format('Y-m-d') !== $date || $dateObj < $today || $dateObj > $maxDate) {
+        return ['ok' => false, 'error' => 'Please choose a valid booking date (today or within the next 12 months).'];
+    }
+    if (!in_array($slot, SERVICE_TIME_SLOTS, true)) {
+        return ['ok' => false, 'error' => 'Please choose a preferred time slot.'];
+    }
+    if (mb_strlen($notes) > 1000) {
+        return ['ok' => false, 'error' => 'Please keep your notes under 1000 characters.'];
+    }
+
+    $duplicate = db_val(
+        "SELECT id FROM service_bookings
+         WHERE service_id = ? AND user_id = ? AND booking_date = ? AND time_slot = ?
+           AND status IN ('pending', 'confirmed') AND id <> ? LIMIT 1",
+        [$booking['service_id'], $userId, $date, $slot, $bookingId]
+    );
+    if ($duplicate) {
+        return ['ok' => false, 'error' => 'You already have another booking for this service in that time slot.'];
+    }
+
+    db_exec(
+        "UPDATE service_bookings
+         SET booking_date = ?, time_slot = ?, notes = ?, status = 'pending',
+             rescheduled_at = NOW(), updated_at = NOW()
+         WHERE id = ? AND user_id = ?",
+        [$date, $slot, $notes, $bookingId, $userId]
+    );
+    return ['ok' => true];
+}
+
+/** Return a valid Font Awesome icon class for a service. */
+function service_icon(?string $icon): string
+{
+    $icon = (string) $icon;
+    return isset(SERVICE_ICONS[$icon]) ? $icon : 'fa-bell-concierge';
+}
+
+/** Format a service price; 0 means "On request". */
+function format_price($amount): string
+{
+    $amount = (float) $amount;
+    if ($amount <= 0) {
+        return 'On request';
+    }
+    $decimals = fmod($amount, 1.0) > 0 ? 2 : 0;
+    return '৳' . number_format($amount, $decimals);
+}
+
+/**
+ * Validate an optional post-login redirect target.
+ * Only same-site relative paths are accepted (prevents open redirects).
+ */
+function safe_next_path(?string $next): ?string
+{
+    $next = trim((string) $next);
+    if ($next === '' || strlen($next) > 500) {
+        return null;
+    }
+    if ($next[0] !== '/' || strpos($next, '//') === 0) {
+        return null;
+    }
+    if (preg_match('#[\\\\\r\n\t]#', $next)) {
+        return null;
+    }
+    $parts = parse_url($next);
+    if ($parts === false || isset($parts['scheme']) || isset($parts['host'])) {
+        return null;
+    }
+    return $next;
 }
 
 /** Resolve an image reference (uploads filename or img/ path) to a safe URL. */

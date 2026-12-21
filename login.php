@@ -10,13 +10,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
+$next   = safe_next_path($_POST['next'] ?? '');
 $result = attempt_login($_POST['username'] ?? '', $_POST['password'] ?? '');
 
 if ($result['ok']) {
     flash_set('success', 'Welcome back, ' . current_user()['username'] . '!');
-    redirect(url('welcome.php'));
+    redirect($next ?? url('welcome.php'));
 }
 
 $_SESSION['auth_error'] = $result['error'] ?? 'Sign-in failed. Please try again.';
 $_SESSION['auth_old']   = ['username' => trim($_POST['username'] ?? ''), 'email' => ''];
-redirect(url('sign.php'));
+redirect(url('sign.php' . ($next ? '?next=' . urlencode($next) : '')));

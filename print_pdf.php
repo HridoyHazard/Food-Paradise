@@ -5,8 +5,9 @@
  */
 require __DIR__ . '/includes/bootstrap.php';
 require_admin();
+require_upgraded();
 
-$rows = db_all('SELECT id, servicename, orgname, payment FROM members ORDER BY id');
+$rows = db_all('SELECT id, title, provider, price, payment_method, is_active FROM services ORDER BY id');
 
 require_once __DIR__ . '/tcpdf/tcpdf.php';
 
@@ -22,22 +23,24 @@ $pdf->AddPage();
 
 $html = '
   <h1 align="center">' . e(APP_NAME) . '</h1>
-  <h4>Purchase Receipt — Services</h4>
+  <h4>Services List &amp; Price Receipt</h4>
   <table border="1" cellspacing="0" cellpadding="4">
     <tr style="background-color:#EFEFEF;">
-      <th width="12%"><b>Serial</b></th>
-      <th width="34%"><b>Service Name</b></th>
-      <th width="30%"><b>Organization</b></th>
-      <th width="24%"><b>Payment Method</b></th>
+      <th width="10%"><b>Serial</b></th>
+      <th width="32%"><b>Service Name</b></th>
+      <th width="24%"><b>Provider</b></th>
+      <th width="18%"><b>Price</b></th>
+      <th width="16%"><b>Payment Method</b></th>
     </tr>';
 
 foreach ($rows as $row) {
     $html .= '
     <tr>
-      <td width="12%">' . (int) $row['id'] . '</td>
-      <td width="34%">' . e($row['servicename']) . '</td>
-      <td width="30%">' . e($row['orgname']) . '</td>
-      <td width="24%">' . e($row['payment']) . '</td>
+      <td width="10%">' . (int) $row['id'] . '</td>
+      <td width="32%">' . e($row['title']) . '</td>
+      <td width="24%">' . e($row['provider']) . '</td>
+      <td width="18%">' . e(format_price($row['price'])) . '</td>
+      <td width="16%">' . e($row['payment_method']) . '</td>
     </tr>';
 }
 

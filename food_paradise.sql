@@ -1,8 +1,9 @@
 -- phpMyAdmin-style dump for a FRESH install of Food Paradise (2024 overhaul)
 --
 -- Import this file, then open http://your-host/upgrade.php once:
--- it seeds the recipes and gallery from the site's original content and
--- promotes the first user to administrator.
+-- it seeds the recipes and gallery from the site's original content,
+-- adds any tables missing from older dumps (services, service_bookings)
+-- and sets up the administrator account.
 --
 -- For an EXISTING installation do NOT re-import this file — just open
 -- upgrade.php; it migrates your current database without losing data.
@@ -94,7 +95,53 @@ CREATE TABLE `contact_messages` (
 
 -- --------------------------------------------------------
 
--- Original services/bookings table, unchanged.
+CREATE TABLE `services` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(200) NOT NULL,
+  `description` TEXT NULL,
+  `provider` VARCHAR(200) NOT NULL DEFAULT '',
+  `price` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  `duration` VARCHAR(100) NOT NULL DEFAULT '',
+  `payment_method` VARCHAR(100) NOT NULL DEFAULT '',
+  `icon` VARCHAR(60) NOT NULL DEFAULT 'fa-bell-concierge',
+  `image` VARCHAR(255) NOT NULL DEFAULT '',
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_active` (`is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Initial services carried over from the original services list.
+INSERT INTO `services` (`id`, `title`, `description`, `provider`, `price`, `duration`, `payment_method`, `icon`, `image`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, 'Food Photography', 'Professional food photography for restaurants and home cooks — your featured dishes highlighted in our gallery.', 'Star Pacific', 0.00, '', 'Bank', 'fa-camera', 'img/service-food-photography.jpg', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+(2, 'Recipe Development', 'Custom recipes and cooking advice for everyone — helping you cook delicious meals with less stress and more joy.', 'Star Pacific', 0.00, '', 'Bank', 'fa-bowl-food', 'img/service-recipes.jpg', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+(3, 'Article Writing', 'Deep-dive food articles behind every recipe. Learn the basic skills of cooking and level up your kitchen game.', 'Star Pacific', 0.00, '', 'Bank', 'fa-pen-nib', 'img/service-article-writing.jpg', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+(4, 'Cooking Course', 'Live cooking courses with our premium membership. Learn to cook step-by-step with a chef in real time.', 'Star Pacific', 0.00, '', 'Paypal', 'fa-graduation-cap', 'img/service-cooking-course.jpg', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+-- --------------------------------------------------------
+
+CREATE TABLE `service_bookings` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `service_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `booking_date` DATE NOT NULL,
+  `time_slot` VARCHAR(40) NOT NULL DEFAULT '',
+  `notes` TEXT NULL,
+  `status` ENUM('pending','confirmed','cancelled','completed') NOT NULL DEFAULT 'pending',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `rescheduled_at` DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_service` (`service_id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_status` (`status`),
+  KEY `idx_date` (`booking_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+-- Original services table, kept unchanged for reference (legacy data).
 CREATE TABLE `members` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
   `servicename` VARCHAR(200) NOT NULL,

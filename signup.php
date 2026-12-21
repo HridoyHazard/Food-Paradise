@@ -10,13 +10,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
+$next   = safe_next_path($_POST['next'] ?? '');
 $result = register_user($_POST['username'] ?? '', $_POST['email'] ?? '', $_POST['password'] ?? '');
 
 if ($result['ok']) {
     // Sign the new user in straight away.
     attempt_login($_POST['username'] ?? '', $_POST['password'] ?? '');
     flash_set('success', 'Welcome to Food Paradise, ' . current_user()['username'] . '! Your account is ready.');
-    redirect(url('welcome.php'));
+    redirect($next ?? url('welcome.php'));
 }
 
 $_SESSION['auth_error'] = $result['error'] ?? 'Registration failed. Please try again.';
@@ -24,4 +25,4 @@ $_SESSION['auth_old']   = [
     'username' => trim($_POST['username'] ?? ''),
     'email'    => trim($_POST['email'] ?? ''),
 ];
-redirect(url('sign.php?mode=signup'));
+redirect(url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) : '')));

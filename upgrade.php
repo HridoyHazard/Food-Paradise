@@ -7,8 +7,9 @@
  * It is safe to run repeatedly: every step checks the current schema first.
  *
  * What it does:
- *   1. Creates the new tables (recipes, recipe_likes, gallery_items, contact_messages)
- *      if they do not exist, and seeds recipes/gallery from the original site content.
+ *   1. Creates the new tables (recipes, recipe_likes, gallery_items, contact_messages,
+ *      services, service_bookings) if they do not exist, and seeds recipes/gallery from
+ *      the original site content.
  *   2. Adds `role` and `created_at` columns to the existing `users` table
  *      (all existing users and their data are preserved).
  *   3. Sets up an administrator account (see the security notes below).
@@ -199,7 +200,113 @@ if (!table_exists('contact_messages')) {
     $step('Contact messages table already exists — skipped.');
 }
 
-/* ---------- Step 6: seed content into empty tables ---------- */
+/* ---------- Step 6: services table (public Services page + admin CRUD) ---------- */
+if (!table_exists('services')) {
+    db()->query(
+        'CREATE TABLE services (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(200) NOT NULL,
+            description TEXT NULL,
+            provider VARCHAR(200) NOT NULL DEFAULT "",
+            price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+            duration VARCHAR(100) NOT NULL DEFAULT "",
+            payment_method VARCHAR(100) NOT NULL DEFAULT "",
+            icon VARCHAR(60) NOT NULL DEFAULT "fa-bell-concierge",
+            image VARCHAR(255) NOT NULL DEFAULT "",
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_active (is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $step('Created <code>services</code> table.');
+} else {
+    $step('Services table already exists — skipped.');
+}
+
+// Bring the original services list (`members` table) over into `services` when empty.
+if (!(int) db_val('SELECT COUNT(*) FROM services')) {
+    $legacy = table_exists('members')
+        ? db_all('SELECT servicename, orgname, payment FROM members ORDER BY id ASC')
+        : [];
+    if (!$legacy) {
+        $legacy = [
+            ['servicename' => 'Food Photography', 'orgname' => 'Star Pacific', 'payment' => 'Bank'],
+            ['servicename' => 'Recipe', 'orgname' => 'Star Pacific', 'payment' => 'Bank'],
+            ['servicename' => 'Article Writing', 'orgname' => 'Star Pacific', 'payment' => 'Bank'],
+            ['servicename' => 'Cooking Course', 'orgname' => 'Star Pacific', 'payment' => 'Paypal'],
+        ];
+    }
+    $iconFor = function (string $name): string {
+        $n = strtolower($name);
+        if (strpos($n, 'photo') !== false) return 'fa-camera';
+        if (strpos($n, 'recipe') !== false || strpos($n, 'food') !== false) return 'fa-bowl-food';
+        if (strpos($n, 'article') !== false || strpos($n, 'writing') !== false) return 'fa-pen-nib';
+        if (strpos($n, 'course') !== false || strpos($n, 'class') !== false) return 'fa-graduation-cap';
+        if (strpos($n, 'support') !== false) return 'fa-headset';
+        return 'fa-bell-concierge';
+    };
+    foreach ($legacy as $row) {
+        db_insert(
+            'INSERT INTO services (title, description, provider, price, duration, payment_method, icon, image, is_active, created_at, updated_at)
+             VALUES (?, ?, ?, 0, ?, ?, ?, "", 1, NOW(), NOW())',
+            [$row['servicename'], '', $row['orgname'], '', $row['payment'], $iconFor((string) $row['servicename'])]
+        );
+    }
+    $step('Added ' . count($legacy) . ' services from the original services list (edit them in Admin → Services).');
+} else {
+    $step('Services already present — content untouched.');
+}
+
+// Attach default illustrations to the original services that still have no photo.
+$serviceDefaultImages = [
+    'Food Photography'   => 'img/service-food-photography.jpg',
+    'Recipe'             => 'img/service-recipes.jpg',
+    'Recipe Development' => 'img/service-recipes.jpg',
+    'Article Writing'    => 'img/service-article-writing.jpg',
+    'Cooking Course'     => 'img/service-cooking-course.jpg',
+];
+$filled = 0;
+foreach ($serviceDefaultImages as $title => $image) {
+    $filled += db_exec(
+        'UPDATE services SET image = ?, updated_at = NOW() WHERE title = ? AND (image = "" OR image IS NULL)',
+        [$image, $title]
+    );
+}
+if ($filled > 0) {
+    $step('Added illustrations to ' . $filled . ' original service' . ($filled === 1 ? '' : 's') . '.');
+}
+
+/* ---------- Step 7: service_bookings table ---------- */
+if (!table_exists('service_bookings')) {
+    db()->query(
+        'CREATE TABLE service_bookings (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            service_id INT UNSIGNED NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            booking_date DATE NOT NULL,
+            time_slot VARCHAR(40) NOT NULL DEFAULT "",
+            notes TEXT NULL,
+            status ENUM("pending","confirmed","cancelled","completed") NOT NULL DEFAULT "pending",
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            rescheduled_at DATETIME NULL DEFAULT NULL,
+            INDEX idx_service (service_id),
+            INDEX idx_user (user_id),
+            INDEX idx_status (status),
+            INDEX idx_date (booking_date)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $step('Created <code>service_bookings</code> table (members can now book services).');
+} else {
+    $step('Service bookings table already exists — skipped.');
+}
+if (!column_exists('service_bookings', 'rescheduled_at')) {
+    db()->query('ALTER TABLE service_bookings ADD COLUMN rescheduled_at DATETIME NULL DEFAULT NULL AFTER updated_at');
+    $step('Added <code>rescheduled_at</code> column to <code>service_bookings</code> (tracks date changes awaiting approval).');
+}
+
+/* ---------- Step 8: seed content into empty tables ---------- */
 $seed = require __DIR__ . '/includes/seed-data.php';
 
 if (!(int) db_val('SELECT COUNT(*) FROM recipes')) {
@@ -228,7 +335,7 @@ if (!(int) db_val('SELECT COUNT(*) FROM gallery_items')) {
     $step('Gallery already has photos — untouched.');
 }
 
-/* ---------- Step 7: set up an administrator ---------- */
+/* ---------- Step 9: set up an administrator ---------- */
 $adminCount = (int) db_val("SELECT COUNT(*) FROM users WHERE role = 'admin'");
 if ($adminCount === 0) {
     if (!$isPrivileged) {
@@ -262,7 +369,7 @@ if ($adminCount === 0) {
     $step('An administrator already exists — skipped.');
 }
 
-/* ---------- Step 8: uploads directory ---------- */
+/* ---------- Step 10: uploads directory ---------- */
 if (!is_dir(UPLOAD_DIR)) {
     mkdir(UPLOAD_DIR, 0755, true);
     $step('Created the <code>uploads/</code> directory for admin image uploads.');

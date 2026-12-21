@@ -149,6 +149,9 @@ require __DIR__ . '/includes/header.php';
         <p>The best support for our valued users — help and answers to your questions, any time of day.</p>
       </div>
     </div>
+    <div style="text-align:center;margin-top:2.8rem;" class="reveal">
+      <a class="btn btn--primary" href="<?= url('services.php') ?>">Explore &amp; Book Services <i class="fa-solid fa-arrow-right"></i></a>
+    </div>
   </div>
 </section>
 

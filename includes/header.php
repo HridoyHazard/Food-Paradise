@@ -27,7 +27,7 @@ $user = current_user();
 <header class="site-header" id="siteHeader">
   <div class="container site-header__inner">
     <a href="<?= url('index.php') ?>" class="brand" aria-label="<?= e(APP_NAME) ?> home">
-      <img src="<?= url('img/logo1.png') ?>" alt="" class="brand__logo">
+      <img src="<?= url('img/logo-mark.png') ?>" alt="" class="brand__logo">
       <span class="brand__name">Food<em>Paradise</em></span>
     </a>
 
@@ -35,6 +35,7 @@ $user = current_user();
       <a href="<?= url('index.php') ?>#home">Home</a>
       <a href="<?= url('recipes.php') ?>">Recipes</a>
       <a href="<?= url('gallery.php') ?>">Gallery</a>
+      <a href="<?= url('services.php') ?>">Services</a>
       <a href="<?= url('index.php') ?>#about">About</a>
       <a href="<?= url('index.php') ?>#contact">Contact</a>
     </nav>
@@ -46,6 +47,7 @@ $user = current_user();
             <i class="fa-solid fa-user"></i> <?= e($user['username']) ?> <i class="fa-solid fa-chevron-down"></i>
           </button>
           <div class="dropdown__menu">
+            <a href="<?= url('profile.php') ?>"><i class="fa-solid fa-id-card"></i> My Profile</a>
             <a href="<?= url('welcome.php') ?>"><i class="fa-solid fa-kitchen-set"></i> My Kitchen</a>
             <?php if ($user['role'] === 'admin'): ?>
               <a href="<?= url('admin/index.php') ?>"><i class="fa-solid fa-gauge-high"></i> Admin Dashboard</a>

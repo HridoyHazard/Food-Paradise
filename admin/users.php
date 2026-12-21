@@ -33,7 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (db_one('SELECT id FROM users WHERE id = ?', [$id])) {
             db_exec('DELETE FROM users WHERE id = ?', [$id]);
             db_exec('DELETE FROM recipe_likes WHERE user_id = ?', [$id]);
-            flash_set('success', 'User and their likes deleted.');
+            db_exec('DELETE FROM service_bookings WHERE user_id = ?', [$id]);
+            flash_set('success', 'User, their likes and bookings deleted.');
         } else {
             flash_set('error', 'That user no longer exists.');
         }
@@ -95,7 +96,7 @@ require __DIR__ . '/includes/header.php';
                   <?= $u['role'] === 'admin' ? 'Make User' : 'Make Admin' ?>
                 </button>
               </form>
-              <form method="POST" data-confirm="Delete user “<?= e($u['username']) ?>” and all their likes?" style="display:inline;">
+              <form method="POST" data-confirm="Delete user “<?= e($u['username']) ?>” and all their likes and bookings?" style="display:inline;">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">

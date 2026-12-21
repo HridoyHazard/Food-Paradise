@@ -8,7 +8,9 @@ $stats = [
     'views'    => (int) db_val('SELECT COALESCE(SUM(views), 0) FROM recipes'),
     'likes'    => (int) db_val('SELECT COUNT(*) FROM recipe_likes'),
     'users'    => (int) db_val('SELECT COUNT(*) FROM users'),
-    'services' => (int) db_val('SELECT COUNT(*) FROM members'),
+    'services' => (int) db_val('SELECT COUNT(*) FROM services'),
+    'bookings' => (int) db_val('SELECT COUNT(*) FROM service_bookings'),
+    'pending'  => (int) db_val("SELECT COUNT(*) FROM service_bookings WHERE status = 'pending'"),
     'photos'   => (int) db_val('SELECT COUNT(*) FROM gallery_items'),
     'unread'   => (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0'),
 ];
@@ -18,6 +20,13 @@ $topRecipes = db_all(
      FROM recipes r ORDER BY r.views DESC LIMIT 5'
 );
 $recentMessages = db_all('SELECT * FROM contact_messages ORDER BY created_at DESC LIMIT 5');
+$recentBookings = db_all(
+    'SELECT b.*, s.title AS service_title, u.username
+     FROM service_bookings b
+     LEFT JOIN services s ON s.id = b.service_id
+     LEFT JOIN users u ON u.id = b.user_id
+     ORDER BY b.created_at DESC LIMIT 5'
+);
 
 $pageTitle = 'Dashboard';
 $active = 'dashboard';
@@ -38,6 +47,8 @@ require __DIR__ . '/includes/header.php';
 <div class="stat-grid">
   <div class="stat-tile"><div class="stat-tile__icon stat-tile__icon--ink"><i class="fa-solid fa-bell-concierge"></i></div>
     <div><b><?= number_format($stats['services']) ?></b><span>Services</span></div></div>
+  <div class="stat-tile"><div class="stat-tile__icon stat-tile__icon--olive"><i class="fa-regular fa-calendar-check"></i></div>
+    <div><b><?= number_format($stats['bookings']) ?></b><span>Bookings<?= $stats['pending'] ? ' · ' . $stats['pending'] . ' pending' : '' ?></span></div></div>
   <div class="stat-tile"><div class="stat-tile__icon stat-tile__icon--accent"><i class="fa-solid fa-camera"></i></div>
     <div><b><?= number_format($stats['photos']) ?></b><span>Gallery Photos</span></div></div>
   <div class="stat-tile"><div class="stat-tile__icon stat-tile__icon--primary"><i class="fa-solid fa-envelope"></i></div>
@@ -62,6 +73,29 @@ require __DIR__ . '/includes/header.php';
         </tr>
         <?php endforeach; ?>
         <?php if (!$topRecipes): ?><tr><td colspan="4" class="muted">No recipes yet.</td></tr><?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel__head">
+    <h2>Latest Bookings</h2>
+    <a class="btn btn--ghost btn--sm" href="<?= url('admin/bookings.php') ?>">View All</a>
+  </div>
+  <div class="admin-table-wrap">
+    <table class="admin-table">
+      <thead><tr><th>Customer</th><th>Service</th><th>Date &amp; Time</th><th>Status</th></tr></thead>
+      <tbody>
+        <?php foreach ($recentBookings as $b): ?>
+        <tr>
+          <td><?= e($b['username'] ?? 'Deleted user') ?></td>
+          <td><?= e($b['service_title'] ?? 'Service removed') ?></td>
+          <td><?= e(date('M j, Y', strtotime($b['booking_date']))) ?> &middot; <?= e($b['time_slot']) ?></td>
+          <td><span class="status-badge status-badge--<?= e($b['status']) ?>"><?= e(ucfirst($b['status'])) ?></span></td>
+        </tr>
+        <?php endforeach; ?>
+        <?php if (!$recentBookings): ?><tr><td colspan="4" class="muted">No bookings yet.</td></tr><?php endif; ?>
       </tbody>
     </table>
   </div>
