@@ -1,84 +1,112 @@
-<h1 align="center" > Food Paradise </h1>
-                                                        
+<h1 align="center">🍽️ Food Paradise</h1>
 
-## **Project Summary**:
+<p align="center"><b>A modern food-blogging and recipe-sharing platform.</b><br>
+Browse tested recipes, watch video tutorials, explore the food gallery and manage everything from a clean admin dashboard.</p>
 
-Food Blogging is one of the best blog to get into because there are so many different topics you could write about and everyone has to eat! Our Project "Food Paradise" is Based on Food Blogging.We used html,css,javascript,bootstrap in frontend to make it responsive and php, codeigniter,mysql in backend to make our project easy to use.
-This Project could help people learn how to cook a specific type of cuisine with an instructional info filled with how-to articles, recipe reviews, technique and video demos.
+---
 
-## **Goals**:
+## Project Summary
 
-Our main goal is to present the project in simple and organized way.A Food Blogging Project is Very Useful at Present World.We Focus On Different Culture Foods of various Categroies.Also There Are Various Food Recipes, Articles,Video Tutorials which can help a User to Learn Cooking Very Effectively. From This Project A Normal User Can Get Clear Ideas of Foods & Cooking.
+**Food Paradise** is a complete food-blogging platform: recipes with ingredients and step-by-step instructions, a filterable food gallery, a working contact form, user accounts with a "loved recipes" collection, and a full admin dashboard with CRUD for recipes, gallery, services, messages and users.
 
+Built with plain **PHP + MySQL** (no framework) on the front end with hand-crafted modern HTML/CSS/JS — no build step required.
 
+## Tech Stack
 
-## **Benefits**:
+| Layer | Technology |
+|---|---|
+| Frontend | HTML5, CSS3 (custom design system), Vanilla JavaScript |
+| Backend | PHP 7.4+ (works on PHP 8.x) |
+| Database | MySQL / MariaDB |
+| PDF export | TCPDF (bundled) |
+| Fonts & icons | Google Fonts (Playfair Display, Poppins), Font Awesome 6 (CDN) |
 
-This Project Helps You To Get Better Knowledge About Different Culture of Foods,Different Ways of Cooking,Gives Virtual Taste of Different Foods and Their Recipes.A User Can Post Recipes,Reviews And Articles of their Respective Foods and Everyone can increases their knowledge about foods by themselves.By Seeing Our Project Videos Recipe People will be Able to Make Delicious Foods From Home.
+## Features
 
-## **Tools**:
+### Public site
+- 🏠 **Homepage** — video hero, featured recipes, category browser, about, services and a working contact form
+- 📖 **All Recipes** — live search (title / description / ingredients), category filter, sorting (newest, most viewed, most loved, A–Z) and pagination
+- 🍳 **Recipe pages** — ingredients list, numbered steps, prep/cook time, servings, difficulty, view counter, video and article links
+- ❤️ **Likes** — signed-in users can love recipes and keep them in **My Kitchen** (their dashboard)
+- 📸 **Gallery** — database-driven, category-filterable, with a keyboard-accessible lightbox
+- 🔐 **Accounts** — sign in / sign up with modern password hashing, CSRF protection and session hardening
+- 🧾 **PDF receipt** — admins can export the services list to PDF
 
-* HTML
-* CSS
-* Bootstrap
-* JavaScript
-* JQuery
-* PHP
-* CodeIgniter
-* MySQL
+### Admin dashboard (`admin/`)
+- 📊 Statistics overview (recipes, views, likes, members, unread messages)
+- 🍽️ **Recipes CRUD** — create, edit, delete, with validated image upload
+- 📷 **Gallery CRUD** — upload and manage gallery photos
+- 🔔 **Services CRUD** — the original services/bookings manager (now secured)
+- ✉️ **Messages inbox** — read/unread, delete
+- 👥 **Users** — promote/demote admins, delete accounts (self-lockout prevented)
 
+### Security
+- Prepared statements everywhere (no SQL injection)
+- Output escaping on every dynamic value (no XSS)
+- CSRF tokens on all forms + same-origin check on the AJAX endpoint
+- `password_hash()` / `password_verify()`; **legacy MD5 hashes are auto-upgraded on first sign-in**
+- Admin-only areas enforced server-side on every request
+- Upload validation: extension + real-MIME whitelist, size cap, random filenames, script execution blocked in `uploads/`
+- Hardened session cookies (HttpOnly, SameSite) and session-ID regeneration on login
 
+## Setup
 
-## **Project Features**:
+### Requirements
+- PHP 7.4+ with `mysqli`, `fileinfo` and `gd` (all standard in XAMPP/WAMP)
+- MySQL 5.7+ / MariaDB 10.3+
+- Apache or any web server (PHP's built-in server also works)
 
-* Full Responsive 
-* User Sign in/ Sign up option 
-* Food Related Info, Videos, Photos.
-* Learning Section: user can learn about cooking and recipe.
-* Provides Technical Support.
-* Admin Panel/Author Services.
-* Different Categories for Easy Accessing.
-* User Can Get Their Desired Services from Services Section
-* Create, Read, Update and Delete system in Services Section
-* Searching Option In the List
-* Pdf and Printing of Receipt 
+### Fresh install
+1. Copy the project into your web root (e.g. `htdocs/food-paradise`).
+2. Create the database by importing **`food_paradise.sql`** in phpMyAdmin (or `mysql -u root < food_paradise.sql`).
+3. If your DB credentials differ from `root` / empty password, or the site lives in a sub-folder, create `includes/config.local.php`:
+   ```php
+   <?php
+   define('DB_USER', 'your_user');
+   define('DB_PASS', 'your_password');
+   define('BASE_URL', '/food-paradise'); // omit if the site is at the web root
+   ```
+4. Open **`http://localhost/food-paradise/upgrade.php`** once — this seeds the recipes and gallery and promotes the first user to administrator. Delete the file afterwards if the site is public.
+5. Sign in with an existing account (the original seed accounts keep their old passwords).
 
-## **User Interface**:
-<p align="center">
-  <b>Registration Form</b><br>
-    <img src="ss/signup.jpg">
-   <b> User Login</b><br>
-    <img src="ss/login.jpg">
-    <b> After Login</b><br>
-    <img src="ss/logout.jpg">
-    <b> HomePage</b><br>
-    <img src="ss/home.jpg">
-    <b> Recipes</b><br>
-    <img src="ss/recipe.jpg">
-    <b> Gallery</b><br>
-    <img src="ss/gallery.jpg">
-    <b> Filter Dessert</b><br>
-    <img src="ss/filter.jpg">
-    <b> About Us</b><br>
-    <img src="ss/about%20us.jpg">
-    <b> Contact Us</b><br>
-    <img src="ss/contact us.jpg">
-    <b> Services</b><br>
-    <img src="ss/services.jpg">
-    <b> Add Services</b><br>
-    <img src="ss/add.jpg">
-    <b> Edit Services</b><br>
-    <img src="ss/edit.jpg">
-    <b> Delete Services</b><br>
-    <img src="ss/delete.jpg">
-    <b> Search</b><br>
-    <img src="ss/search.jpg">
-    <b> Pdf Receipt</b><br>
-    <img src="ss/pdf.jpg">
+### Upgrading an existing installation
+**Do not** re-import the SQL file. Just replace the code and open `upgrade.php` once. It:
+- adds the new tables without touching your data,
+- adds `role` / `created_at` columns to `users`,
+- promotes the earliest registered user to admin,
+- seeds recipes/gallery only if those tables are empty.
 
-</p>
+### Admin access
+`upgrade.php` promotes the **first registered user** to administrator. After signing in you'll see the *Admin Dashboard* link in the user menu, and you can manage roles from **Admin → Users**.
 
+> ⚠️ Change the passwords of any account created before this overhaul — they used weak unsalted MD5 hashing. Signing in once upgrades the stored hash automatically, but the old passwords themselves should still be replaced.
 
-## **Conclusion**:
+## Project Structure
 
-The Result Of this Project Would be An Attractive,Adaptable, and Easy-To_Use with a target audience of Foodies & Food Bloggers.We Believe Our Attention To Detail And Sense Of Responsibility Give this project a Good Chance of Succeeding.
+```
+├── index.php              Homepage (hero, featured recipes, about, services, contact)
+├── recipes.php            Browse / search / filter / sort recipes
+├── recipe.php             Recipe detail page
+├── gallery.php            Filterable gallery + lightbox
+├── sign.php               Sign in / create account
+├── login.php              Sign-in handler
+├── signup.php             Registration handler
+├── welcome.php            Member dashboard ("My Kitchen")
+├── contact.php            Contact form handler
+├── like.php               AJAX like toggle
+├── logout.php             Sign out
+├── print_pdf.php          Services PDF receipt (admin only)
+├── upgrade.php            One-time DB migration — delete after running
+├── food_paradise.sql      Fresh-install schema
+├── admin/                 Admin dashboard (recipes, gallery, services, messages, users)
+├── includes/              Config, DB layer, auth/CSRF, helpers, templates, seed data
+├── css/                   style.css (public), auth.css, admin.css
+├── js/                    main.js (public, vanilla JS)
+├── img/                   Static images and video
+├── uploads/               Admin-uploaded images (script execution blocked)
+└── tcpdf/                 PDF library
+```
+
+## Credits
+
+Originally built by two CSE undergrads who love food; overhauled with a modern UI, database-driven content, and hardened security.

@@ -1,42 +1,27 @@
-<?php 
+<?php
+/**
+ * Registration handler (form posts here from sign.php).
+ */
+require __DIR__ . '/includes/bootstrap.php';
 
-include 'source/config.php';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect(url('sign.php?mode=signup'));
+}
 
-error_reporting(0);
+csrf_verify();
 
-session_start();
+$result = register_user($_POST['username'] ?? '', $_POST['email'] ?? '', $_POST['password'] ?? '');
 
-if (isset($_POST['submit'])) {
+if ($result['ok']) {
+    // Sign the new user in straight away.
+    attempt_login($_POST['username'] ?? '', $_POST['password'] ?? '');
+    flash_set('success', 'Welcome to Food Paradise, ' . current_user()['username'] . '! Your account is ready.');
+    redirect(url('welcome.php'));
+}
 
-	$username = $_POST['username'];
-	$email = $_POST['email'];
-	$password = md5($_POST['password']);
-
-		$sql = "SELECT * FROM users WHERE email='$email'";
-		$result = mysqli_query($conn, $sql);
-
-		if (!$result->num_rows > 0) {
-			$sql = "INSERT INTO users (username, email, password)
-					VALUES ('$username', '$email', '$password')";
-			$result = mysqli_query($conn, $sql);
-			if ($result) {
-				$username = "";
-				$email = "";
-				$_POST['password'] = "";
-				echo '<script>alert("Wow! User Registration Completed.")
-				 window.location.href = "sign.php";
-				 </script>';
-			}
-			 else {
-				echo '<script>alert("Woops! Something Went Wrong.")
-				 window.location.href = "sign.php";
-				 </script>';
-			}
-		} else {
-			echo '<script>alert("Woops! Email Already Exists.")
-				 window.location.href = "sign.php";
-				 </script>';
-		}
-	}
-
-?>
+$_SESSION['auth_error'] = $result['error'] ?? 'Registration failed. Please try again.';
+$_SESSION['auth_old']   = [
+    'username' => trim($_POST['username'] ?? ''),
+    'email'    => trim($_POST['email'] ?? ''),
+];
+redirect(url('sign.php?mode=signup'));

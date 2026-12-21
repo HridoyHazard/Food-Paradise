@@ -1,0 +1,12 @@
+# Local configuration overrides (never commit credentials)
+includes/config.local.php
+
+# Uploaded images — keep the folder structure, ignore user content
+uploads/*
+!uploads/.htaccess
+!uploads/.gitkeep
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+*.log

@@ -1,104 +1,112 @@
--- phpMyAdmin SQL Dump
--- version 4.8.5
--- https://www.phpmyadmin.net/
+-- phpMyAdmin-style dump for a FRESH install of Food Paradise (2024 overhaul)
 --
--- Host: 127.0.0.1
--- Generation Time: Aug 17, 2021 at 09:27 AM
--- Server version: 10.1.38-MariaDB
--- PHP Version: 7.3.2
+-- Import this file, then open http://your-host/upgrade.php once:
+-- it seeds the recipes and gallery from the site's original content and
+-- promotes the first user to administrator.
+--
+-- For an EXISTING installation do NOT re-import this file — just open
+-- upgrade.php; it migrates your current database without losing data.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-SET AUTOCOMMIT = 0;
-START TRANSACTION;
 SET time_zone = "+00:00";
+SET NAMES utf8mb4;
 
-
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
-
---
--- Database: `food_paradise`
---
+CREATE DATABASE IF NOT EXISTS `food_paradise` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `food_paradise`;
 
 -- --------------------------------------------------------
 
---
--- Table structure for table `members`
---
+CREATE TABLE `users` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(50) NOT NULL,
+  `email` VARCHAR(200) NOT NULL,
+  `password` VARCHAR(255) NOT NULL,
+  `role` ENUM('user','admin') NOT NULL DEFAULT 'user',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_users_username` (`username`),
+  UNIQUE KEY `uq_users_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Original seed accounts (legacy MD5 hashes; they are transparently
+-- upgraded to modern hashing the first time their owners sign in).
+INSERT INTO `users` (`id`, `username`, `email`, `password`, `role`, `created_at`) VALUES
+(19, 'Ranit', 'ranitdev@gmail.com', '202cb962ac59075b964b07152d234b70', 'user', CURRENT_TIMESTAMP),
+(20, 'Shahadat', 'Shahadat@gmail.com', '202cb962ac59075b964b07152d234b70', 'user', CURRENT_TIMESTAMP);
+
+-- --------------------------------------------------------
+
+CREATE TABLE `recipes` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(200) NOT NULL,
+  `category` VARCHAR(50) NOT NULL,
+  `description` TEXT NULL,
+  `ingredients` TEXT NULL,
+  `steps` TEXT NULL,
+  `video_url` VARCHAR(500) NOT NULL DEFAULT '',
+  `article_url` VARCHAR(500) NOT NULL DEFAULT '',
+  `image` VARCHAR(255) NOT NULL DEFAULT 'img/p1.jpg',
+  `prep_time` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `cook_time` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `servings` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `difficulty` ENUM('Easy','Medium','Hard') NOT NULL DEFAULT 'Easy',
+  `views` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_category` (`category`),
+  KEY `idx_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+CREATE TABLE `recipe_likes` (
+  `user_id` INT UNSIGNED NOT NULL,
+  `recipe_id` INT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`, `recipe_id`),
+  KEY `idx_recipe` (`recipe_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+CREATE TABLE `gallery_items` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(200) NOT NULL,
+  `category` VARCHAR(50) NOT NULL,
+  `image` VARCHAR(255) NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_category` (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+CREATE TABLE `contact_messages` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(100) NOT NULL,
+  `email` VARCHAR(200) NOT NULL,
+  `subject` VARCHAR(200) NOT NULL,
+  `message` TEXT NOT NULL,
+  `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_read` (`is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+-- Original services/bookings table, unchanged.
 CREATE TABLE `members` (
-  `id` int(11) NOT NULL,
-  `servicename` varchar(200) NOT NULL,
-  `orgname` varchar(200) NOT NULL,
-  `payment` text NOT NULL
+  `id` INT(11) NOT NULL AUTO_INCREMENT,
+  `servicename` VARCHAR(200) NOT NULL,
+  `orgname` VARCHAR(200) NOT NULL,
+  `payment` TEXT NOT NULL,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
-
---
--- Dumping data for table `members`
---
 
 INSERT INTO `members` (`id`, `servicename`, `orgname`, `payment`) VALUES
 (1, 'Food Photography', 'Star Pacific', 'Bank'),
 (2, 'Recipe', 'Star Pacific', 'Bank'),
 (3, 'Article Writing', 'Star Pacific', 'Bank'),
 (4, 'Cooking Course', 'Star Pacific', 'Paypal');
-
--- --------------------------------------------------------
-
---
--- Table structure for table `users`
---
-
-CREATE TABLE `users` (
-  `id` int(10) NOT NULL,
-  `username` varchar(2000) NOT NULL,
-  `email` varchar(200) NOT NULL,
-  `password` varchar(200) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
---
--- Dumping data for table `users`
---
-
-INSERT INTO `users` (`id`, `username`, `email`, `password`) VALUES
-(19, 'Ranit', 'ranitdev@gmail.com', '202cb962ac59075b964b07152d234b70'),
-(20, 'Shahadat', 'Shahadat@gmail.com', '202cb962ac59075b964b07152d234b70');
-
---
--- Indexes for dumped tables
---
-
---
--- Indexes for table `members`
---
-ALTER TABLE `members`
-  ADD PRIMARY KEY (`id`);
-
---
--- Indexes for table `users`
---
-ALTER TABLE `users`
-  ADD PRIMARY KEY (`id`);
-
---
--- AUTO_INCREMENT for dumped tables
---
-
---
--- AUTO_INCREMENT for table `members`
---
-ALTER TABLE `members`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
-
---
--- AUTO_INCREMENT for table `users`
---
-ALTER TABLE `users`
-  MODIFY `id` int(10) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
-COMMIT;
-
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;

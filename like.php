@@ -1,0 +1,52 @@
+<?php
+/**
+ * AJAX endpoint: toggle a recipe like for the signed-in user.
+ * Returns JSON: {ok, liked, likes} or {ok:false, login:true} when signed out.
+ */
+require __DIR__ . '/includes/bootstrap.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['ok' => false, 'error' => 'POST only']);
+    exit;
+}
+
+if (!is_logged_in()) {
+    http_response_code(401);
+    echo json_encode(['ok' => false, 'login' => true]);
+    exit;
+}
+
+// Same-origin check for the fetch endpoint (CSRF defence; no form token needed here).
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if ($origin) {
+    $host = parse_url($origin, PHP_URL_HOST);
+    $self = $_SERVER['HTTP_HOST'] ?? '';
+    if (strcasecmp((string) $host, (string) $self) !== 0) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'Cross-origin request rejected']);
+        exit;
+    }
+}
+
+$recipeId = (int) ($_POST['recipe_id'] ?? 0);
+if ($recipeId <= 0 || !db_one('SELECT id FROM recipes WHERE id = ?', [$recipeId])) {
+    http_response_code(404);
+    echo json_encode(['ok' => false, 'error' => 'Recipe not found']);
+    exit;
+}
+
+$userId = (int) current_user()['id'];
+
+if (db_one('SELECT 1 FROM recipe_likes WHERE user_id = ? AND recipe_id = ?', [$userId, $recipeId])) {
+    db_exec('DELETE FROM recipe_likes WHERE user_id = ? AND recipe_id = ?', [$userId, $recipeId]);
+    $liked = false;
+} else {
+    db_insert('INSERT INTO recipe_likes (user_id, recipe_id, created_at) VALUES (?, ?, NOW())', [$userId, $recipeId]);
+    $liked = true;
+}
+
+$likes = (int) db_val('SELECT COUNT(*) FROM recipe_likes WHERE recipe_id = ?', [$recipeId]);
+echo json_encode(['ok' => true, 'liked' => $liked, 'likes' => $likes]);

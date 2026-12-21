@@ -1,0 +1,72 @@
+/* Food Paradise — authentication pages */
+
+.auth-body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background:
+    radial-gradient(1000px 500px at 90% -10%, rgba(242, 169, 59, .25), transparent 60%),
+    radial-gradient(800px 400px at -10% 110%, rgba(200, 85, 61, .18), transparent 60%),
+    var(--cream-2);
+}
+
+.auth-card {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  width: min(980px, 100%);
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+/* Left branding panel */
+.auth-panel {
+  position: relative;
+  padding: 3rem 2.6rem;
+  color: #F5EDE2;
+  background:
+    linear-gradient(160deg, rgba(24,18,16,.25), rgba(24,18,16,.55)),
+    url('../img/p2.jpg') center / cover no-repeat;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.auth-panel h1 { color: #fff; font-size: 2.2rem; margin: .8rem 0 0; }
+.auth-panel p { color: #E4D9CB; font-size: .95rem; margin: 0; }
+.auth-panel__list { list-style: none; margin: auto 0 1.4rem; padding: 0; display: grid; gap: .7rem; }
+.auth-panel__list li { display: flex; align-items: center; gap: .7rem; font-size: .92rem; }
+.auth-panel__list i {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  background: rgba(255,255,255,.16); border-radius: 50%; color: var(--accent);
+}
+
+/* Right forms */
+.auth-forms { padding: 2.6rem 2.6rem 2.2rem; }
+
+.auth-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .4rem;
+  background: var(--cream-2); border-radius: 999px; padding: .35rem;
+  margin-bottom: 1.8rem;
+}
+.auth-tab {
+  text-align: center; padding: .55rem 1rem; border-radius: 999px;
+  font-weight: 600; font-size: .9rem; color: var(--ink-soft);
+  transition: all .18s ease;
+}
+.auth-tab:hover { color: var(--primary); }
+.auth-tab.is-active { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+.auth-form h2 { font-size: 1.7rem; margin-bottom: .2em; }
+.auth-form .muted { margin-bottom: 1.4rem; font-size: .92rem; }
+
+.auth-swap { text-align: center; font-size: .88rem; color: var(--ink-soft); margin: 1.2rem 0 0; }
+
+@media (max-width: 820px) {
+  .auth-card { grid-template-columns: 1fr; }
+  .auth-panel { padding: 2.2rem; background-position: center 30%; }
+  .auth-panel__list { display: none; }
+  .auth-forms { padding: 2rem 1.5rem 1.8rem; }
+}

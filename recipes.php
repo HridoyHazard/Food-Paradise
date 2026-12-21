@@ -1,0 +1,113 @@
+<?php
+/**
+ * Browse recipes: full-text search, category filter, sorting, pagination.
+ */
+require __DIR__ . '/includes/bootstrap.php';
+
+$q        = trim($_GET['q'] ?? '');
+$category = trim($_GET['category'] ?? '');
+$sort     = $_GET['sort'] ?? 'newest';
+$page     = max(1, (int) ($_GET['page'] ?? 1));
+$perPage  = 9;
+
+if ($category !== '' && !in_array($category, CATEGORIES, true)) {
+    $category = '';
+}
+$sortMap = [
+    'newest'  => 'r.created_at DESC',
+    'popular' => 'views DESC, r.created_at DESC',
+    'liked'   => 'likes DESC, r.created_at DESC',
+    'az'      => 'r.title ASC',
+];
+if (!isset($sortMap[$sort])) {
+    $sort = 'newest';
+}
+
+$where  = [];
+$params = [];
+if ($q !== '') {
+    $where[]  = '(r.title LIKE ? OR r.description LIKE ? OR r.ingredients LIKE ?)';
+    $like      = '%' . $q . '%';
+    array_push($params, $like, $like, $like);
+}
+if ($category !== '') {
+    $where[]  = 'r.category = ?';
+    $params[] = $category;
+}
+$whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+$user = current_user();
+$likesSelect = $user
+    ? '(SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes,
+       EXISTS(SELECT 1 FROM recipe_likes l2 WHERE l2.recipe_id = r.id AND l2.user_id = ' . (int) $user['id'] . ') AS liked_by_me'
+    : '(SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes, 0 AS liked_by_me';
+
+$total = 0;
+$recipes = [];
+if (content_tables_ready()) {
+    $total = (int) db_val("SELECT COUNT(*) FROM recipes r $whereSql", $params);
+    $offset = ($page - 1) * $perPage;
+    $recipes = db_all(
+        "SELECT r.*, $likesSelect FROM recipes r $whereSql ORDER BY {$sortMap[$sort]} LIMIT $perPage OFFSET $offset",
+        $params
+    );
+}
+
+$pageTitle = 'Recipes';
+require __DIR__ . '/includes/header.php';
+?>
+
+<div class="page">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Our kitchen</span>
+      <h2>All Recipes</h2>
+      <p><?= $total ?> recipe<?= $total === 1 ? '' : 's' ?> and counting — search, filter and get cooking.</p>
+    </div>
+
+    <!-- Search + filter + sort toolbar -->
+    <form class="toolbar" method="GET" action="<?= url('recipes.php') ?>" role="search">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search recipes or ingredients&hellip;" aria-label="Search recipes">
+      </div>
+      <?php if ($category !== ''): ?>
+        <input type="hidden" name="category" value="<?= e($category) ?>">
+      <?php endif; ?>
+      <select name="sort" aria-label="Sort recipes">
+        <option value="newest"  <?= $sort === 'newest'  ? 'selected' : '' ?>>Newest first</option>
+        <option value="popular" <?= $sort === 'popular' ? 'selected' : '' ?>>Most viewed</option>
+        <option value="liked"   <?= $sort === 'liked'   ? 'selected' : '' ?>>Most loved</option>
+        <option value="az"      <?= $sort === 'az'      ? 'selected' : '' ?>>A &ndash; Z</option>
+      </select>
+      <button type="submit" class="btn btn--primary">Apply</button>
+      <?php if ($q !== '' || $category !== ''): ?>
+        <a class="btn btn--ghost" href="<?= url('recipes.php') ?>">Reset</a>
+      <?php endif; ?>
+    </form>
+
+    <!-- Category pills -->
+    <div class="pill-row" style="margin-bottom:2.4rem;justify-content:flex-start;">
+      <a class="pill<?= $category === '' ? ' is-active' : '' ?>" href="<?= url('recipes.php' . ($q !== '' ? '?q=' . urlencode($q) : '')) ?>">All</a>
+      <?php foreach (CATEGORIES as $cat): ?>
+        <a class="pill<?= $category === $cat ? ' is-active' : '' ?>"
+           href="<?= url('recipes.php?' . http_build_query(['q' => $q, 'category' => $cat])) ?>"><?= e($cat) ?></a>
+      <?php endforeach; ?>
+    </div>
+
+    <?php if ($recipes): ?>
+      <div class="card-grid">
+        <?php foreach ($recipes as $r): $recipe = $r; $liked = (bool) $r['liked_by_me']; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
+      </div>
+      <?= paginate($total, $perPage, $page) ?>
+    <?php else: ?>
+      <div class="empty-state">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <p>No recipes match<?= $q !== '' || $category !== '' ? ' your filters' : '' ?>. Try a different search or category.</p>
+        <a class="btn btn--ghost" href="<?= url('recipes.php') ?>">Clear Filters</a>
+      </div>
+    <?php endif; ?>
+  </div>
+</div>
+
+<?php require __DIR__ . '/includes/footer.php'; ?>

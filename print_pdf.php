@@ -1,56 +1,47 @@
 <?php
-	function generateRow(){
-		$contents = '';
-		include_once('source/config.php');
-		$sql = "SELECT * FROM members";
+/**
+ * Services purchase receipt — PDF export (TCPDF).
+ * Admin-only; prepared statements; values are HTML-escaped before rendering.
+ */
+require __DIR__ . '/includes/bootstrap.php';
+require_admin();
 
-		//use for MySQLi OOP
-		$query = $conn->query($sql);
-		while($row = $query->fetch_assoc()){
-			$contents .= "
-			<tr>
-				<td>".$row['id']."</td>
-				<td>".$row['servicename']."</td>
-				<td>".$row['orgname']."</td>
-				<td>".$row['payment']."</td>
-			</tr>
-			";
-		}
-		
-		return $contents;
-	}
+$rows = db_all('SELECT id, servicename, orgname, payment FROM members ORDER BY id');
 
-	require_once('tcpdf/tcpdf.php');  
-    $pdf = new TCPDF('P', PDF_UNIT, PDF_PAGE_FORMAT, true, 'UTF-8', false);  
-    $pdf->SetCreator(PDF_CREATOR);  
-    $pdf->SetTitle("Food Paradise");  
-    $pdf->SetHeaderData('', '', PDF_HEADER_TITLE, PDF_HEADER_STRING);  
-    $pdf->setHeaderFont(Array(PDF_FONT_NAME_MAIN, '', PDF_FONT_SIZE_MAIN));  
-    $pdf->setFooterFont(Array(PDF_FONT_NAME_DATA, '', PDF_FONT_SIZE_DATA));  
-    $pdf->SetDefaultMonospacedFont('helvetica');  
-    $pdf->SetFooterMargin(PDF_MARGIN_FOOTER);  
-    $pdf->SetMargins(PDF_MARGIN_LEFT, '10', PDF_MARGIN_RIGHT);  
-    $pdf->setPrintHeader(false);  
-    $pdf->setPrintFooter(false);  
-    $pdf->SetAutoPageBreak(TRUE, 10);  
-    $pdf->SetFont('helvetica', '', 11);  
-    $pdf->AddPage();  
-    $content = '';  
-    $content .= '
-      	<h1 align="center">Food Paradise</h1>
-      	<h4>Purchase Receipt</h4>
-      	<table border="1" cellspacing="0" cellpadding="3">  
-           <tr>  
-                <th width="15%">Serial</th>
-				<th width="20%">Service Name</th>
-				<th width="20%">Organization Name</th>
-				<th width="20%">Payment Method</th> 
-           </tr>  
-      ';  
-    $content .= generateRow();  
-    $content .= '</table>';  
-    $pdf->writeHTML($content);  
-    $pdf->Output('members.pdf', 'I');
-	
+require_once __DIR__ . '/tcpdf/tcpdf.php';
 
-?>
+$pdf = new TCPDF('P', PDF_UNIT, PDF_PAGE_FORMAT, true, 'UTF-8', false);
+$pdf->SetCreator(PDF_CREATOR);
+$pdf->SetTitle(APP_NAME . ' — Purchase Receipt');
+$pdf->setPrintHeader(false);
+$pdf->setPrintFooter(false);
+$pdf->SetMargins(PDF_MARGIN_LEFT, '10', PDF_MARGIN_RIGHT);
+$pdf->SetAutoPageBreak(true, 10);
+$pdf->SetFont('helvetica', '', 11);
+$pdf->AddPage();
+
+$html = '
+  <h1 align="center">' . e(APP_NAME) . '</h1>
+  <h4>Purchase Receipt — Services</h4>
+  <table border="1" cellspacing="0" cellpadding="4">
+    <tr style="background-color:#EFEFEF;">
+      <th width="12%"><b>Serial</b></th>
+      <th width="34%"><b>Service Name</b></th>
+      <th width="30%"><b>Organization</b></th>
+      <th width="24%"><b>Payment Method</b></th>
+    </tr>';
+
+foreach ($rows as $row) {
+    $html .= '
+    <tr>
+      <td width="12%">' . (int) $row['id'] . '</td>
+      <td width="34%">' . e($row['servicename']) . '</td>
+      <td width="30%">' . e($row['orgname']) . '</td>
+      <td width="24%">' . e($row['payment']) . '</td>
+    </tr>';
+}
+
+$html .= '</table>';
+
+$pdf->writeHTML($html, true, false, true, false, '');
+$pdf->Output('food-paradise-receipt.pdf', 'I');

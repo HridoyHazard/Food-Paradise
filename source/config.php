@@ -1,14 +1,6 @@
-<?php 
-
-$server = "localhost";
-$user = "root";
-$pass = "";
-$database = "food_paradise";
-
-$conn = mysqli_connect($server, $user, $pass, $database);
-
-if (!$conn) {
-    die("<script>alert('Connection Failed.')</script>");
-}
-
-?>
+<?php
+/**
+ * Legacy include path kept for backwards compatibility.
+ * All configuration now lives in includes/config.php.
+ */
+require dirname(__DIR__) . '/includes/bootstrap.php';

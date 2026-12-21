@@ -1,8 +1,7 @@
-<?php 
+<?php
+require __DIR__ . '/includes/bootstrap.php';
 
+logout_user();
 session_start();
-session_destroy();
-
-header("Location: index.php");
-
-?>
+flash_set('success', 'You have been signed out. See you soon!');
+redirect(url('index.php'));
