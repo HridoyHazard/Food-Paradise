@@ -105,13 +105,35 @@ function paginate(int $total, int $perPage, int $page): string
  */
 function content_tables_ready(): bool
 {
+    static $ready = null;
+    if ($ready !== null) {
+        return $ready;
+    }
     try {
         db_val('SELECT 1 FROM recipes LIMIT 1');
         db_val('SELECT 1 FROM gallery_items LIMIT 1');
         db_val('SELECT 1 FROM contact_messages LIMIT 1');
-        return true;
+        return $ready = true;
     } catch (Throwable $e) {
-        return false;
+        return $ready = false;
+    }
+}
+
+/**
+ * Escape LIKE wildcards in a user-supplied search term so '%' and '_'
+ * match literally (MySQL's default LIKE escape character is backslash).
+ */
+function like_escape(string $term): string
+{
+    return addcslashes($term, '\\%_');
+}
+
+/** Abort to upgrade.php when the database has not been migrated yet. */
+function require_upgraded(): void
+{
+    if (!content_tables_ready()) {
+        flash_set('error', 'The database needs a one-time upgrade before this page can be used.');
+        redirect(url('upgrade.php'));
     }
 }
 

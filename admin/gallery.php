@@ -4,6 +4,7 @@
  */
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
+require_upgraded();
 
 $action = $_GET['action'] ?? 'list';
 $id     = (int) ($_GET['id'] ?? 0);

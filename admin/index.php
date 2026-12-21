@@ -1,5 +1,7 @@
 <?php
 require dirname(__DIR__) . '/includes/bootstrap.php';
+require_admin();
+require_upgraded();
 
 $stats = [
     'recipes'  => (int) db_val('SELECT COUNT(*) FROM recipes'),

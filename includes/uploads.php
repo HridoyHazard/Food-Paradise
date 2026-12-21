@@ -51,7 +51,7 @@ function handle_image_upload(string $field): array
         return ['ok' => false, 'error' => 'That file is not a valid image.'];
     }
 
-    // Verify it is a real, decodable image, then re-encode to strip payloads.
+    // Verify it is a real, decodable image.
     $info = @getimagesize($file['tmp_name']);
     if ($info === false) {
         return ['ok' => false, 'error' => 'That file is not a valid image.'];
@@ -67,10 +67,39 @@ function handle_image_upload(string $field): array
     $filename = bin2hex(random_bytes(16)) . '.' . $ext;
     $target = UPLOAD_DIR . DIRECTORY_SEPARATOR . $filename;
 
-    if (!move_uploaded_file($file['tmp_name'], $target)) {
-        return ['ok' => false, 'error' => 'Could not save the uploaded image.'];
+    // Re-encode the image through GD: any embedded payload (polyglot files)
+    // is stripped because only decoded pixel data is written back.
+    if (function_exists('imagecreatefromstring')) {
+        $img = @imagecreatefromstring(file_get_contents($file['tmp_name']));
+        if ($img === false) {
+            return ['ok' => false, 'error' => 'That file is not a valid image.'];
+        }
+        $saved = false;
+        switch ($ext) {
+            case 'jpg':
+            case 'jpeg':
+                $saved = imagejpeg($img, $target, 90);
+                break;
+            case 'png':
+                $saved = imagepng($img, $target, 6);
+                break;
+            case 'webp':
+                $saved = function_exists('imagewebp') ? imagewebp($img, $target, 90) : false;
+                break;
+            case 'gif':
+                $saved = imagegif($img, $target); // animation is flattened
+                break;
+        }
+        imagedestroy($img);
+        if (!$saved) {
+            @unlink($target);
+            return ['ok' => false, 'error' => 'Could not process the uploaded image (format unsupported by this server).'];
+        }
+        return ['ok' => true, 'filename' => $filename];
     }
-    return ['ok' => true, 'filename' => $filename];
+
+    // GD unavailable: refuse rather than store un-re-encoded bytes.
+    return ['ok' => false, 'error' => 'Image processing (PHP GD extension) is not available on this server.'];
 }
 
 /** Delete an uploaded image by bare filename (never a path from user input). */

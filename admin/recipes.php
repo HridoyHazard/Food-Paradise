@@ -4,6 +4,7 @@
  */
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
+require_upgraded();
 
 $action = $_GET['action'] ?? 'list';
 $id     = (int) ($_GET['id'] ?? 0);
@@ -124,7 +125,7 @@ $q = trim($_GET['q'] ?? '');
 $recipes = $q !== ''
     ? db_all('SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
               FROM recipes r WHERE r.title LIKE ? OR r.category LIKE ? ORDER BY r.created_at DESC',
-              ['%' . $q . '%', '%' . $q . '%'])
+              array_fill(0, 2, '%' . like_escape($q) . '%'))
     : db_all('SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
               FROM recipes r ORDER BY r.created_at DESC');
 

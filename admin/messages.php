@@ -4,6 +4,7 @@
  */
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
+require_upgraded();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();

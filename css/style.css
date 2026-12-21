@@ -133,6 +133,14 @@ a:hover { color: var(--primary-dark); }
 }
 .dropdown__menu a:hover { background: var(--cream-2); color: var(--primary); }
 .dropdown__menu i { width: 18px; text-align: center; color: var(--ink-soft); }
+.dropdown__menu .logout-form { margin: 0; }
+.dropdown__menu .logout-form button {
+  display: flex; align-items: center; gap: .6rem; width: 100%;
+  padding: .55rem .8rem; border-radius: 8px; font-size: .92rem;
+  color: var(--ink); background: none; border: 0; cursor: pointer;
+  font-family: var(--font-body);
+}
+.dropdown__menu .logout-form button:hover { background: var(--cream-2); color: var(--primary); }
 
 /* ------------------------- Buttons ------------------------- */
 

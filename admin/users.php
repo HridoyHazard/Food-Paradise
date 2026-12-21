@@ -5,6 +5,7 @@
  */
 require dirname(__DIR__) . '/includes/bootstrap.php';
 $me = require_admin();
+require_upgraded();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
@@ -43,10 +44,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $q = trim($_GET['q'] ?? '');
+$baseSelect = 'SELECT u.id, u.username, u.email, u.role, u.created_at,
+                      (SELECT COUNT(*) FROM recipe_likes l WHERE l.user_id = u.id) AS like_count
+               FROM users u';
 $users = $q !== ''
-    ? db_all('SELECT id, username, email, role, created_at FROM users WHERE username LIKE ? OR email LIKE ? ORDER BY id DESC',
-              ['%' . $q . '%', '%' . $q . '%'])
-    : db_all('SELECT id, username, email, role, created_at FROM users ORDER BY id DESC');
+    ? db_all("$baseSelect WHERE u.username LIKE ? OR u.email LIKE ? ORDER BY u.id DESC",
+              ['%' . like_escape($q) . '%', '%' . like_escape($q) . '%'])
+    : db_all("$baseSelect ORDER BY u.id DESC");
 
 $pageTitle = 'Users';
 $active = 'users';
@@ -78,7 +82,7 @@ require __DIR__ . '/includes/header.php';
             <?php else: ?><span class="pill" style="font-size:.75rem;">User</span><?php endif; ?>
           </td>
           <td><?= e(date('M j, Y', strtotime($u['created_at'] ?: 'now'))) ?></td>
-          <td><?= number_format((int) db_val('SELECT COUNT(*) FROM recipe_likes WHERE user_id = ?', [$u['id']])) ?></td>
+          <td><?= number_format((int) $u['like_count']) ?></td>
           <td>
             <?php if ((int) $u['id'] !== (int) $me['id']): ?>
             <div class="actions">

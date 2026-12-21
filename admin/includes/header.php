@@ -37,7 +37,7 @@ $adminUser = require_admin();
       <a href="<?= url('admin/gallery.php') ?>"  class="<?= $active === 'gallery'  ? 'is-active' : '' ?>"><i class="fa-solid fa-camera"></i> Gallery</a>
       <a href="<?= url('admin/services.php') ?>" class="<?= $active === 'services' ? 'is-active' : '' ?>"><i class="fa-solid fa-bell-concierge"></i> Services</a>
       <a href="<?= url('admin/messages.php') ?>" class="<?= $active === 'messages' ? 'is-active' : '' ?>"><i class="fa-solid fa-envelope"></i> Messages
-        <?php $unread = (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0'); ?>
+        <?php $unread = content_tables_ready() ? (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0') : 0; ?>
         <?php if ($unread): ?><span class="admin-nav__badge"><?= $unread > 99 ? '99+' : $unread ?></span><?php endif; ?>
       </a>
       <a href="<?= url('admin/users.php') ?>"    class="<?= $active === 'users'    ? 'is-active' : '' ?>"><i class="fa-solid fa-users"></i> Users</a>
@@ -45,7 +45,10 @@ $adminUser = require_admin();
 
     <div class="admin-sidebar__footer">
       <a href="<?= url('index.php') ?>" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> View Site</a>
-      <a href="<?= url('logout.php') ?>"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a>
+      <form method="POST" action="<?= url('logout.php') ?>" class="logout-form">
+        <?= csrf_field() ?>
+        <button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</button>
+      </form>
     </div>
   </aside>
 

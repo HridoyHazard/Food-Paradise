@@ -4,6 +4,7 @@
  */
 require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
+require_upgraded();
 
 $action = $_GET['action'] ?? 'list';
 $id     = (int) ($_GET['id'] ?? 0);
@@ -32,6 +33,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($editId > 0) {
+            if (!db_one('SELECT id FROM members WHERE id = ?', [$editId])) {
+                flash_set('error', 'That service no longer exists.');
+                redirect(url('admin/services.php'));
+            }
             db_exec('UPDATE members SET servicename = ?, orgname = ?, payment = ? WHERE id = ?',
                 [$servicename, $orgname, $payment, $editId]);
             flash_set('success', 'Service updated successfully.');
@@ -71,7 +76,7 @@ if ($action === 'edit') {
 $q = trim($_GET['q'] ?? '');
 $services = $q !== ''
     ? db_all('SELECT * FROM members WHERE servicename LIKE ? OR orgname LIKE ? OR payment LIKE ? ORDER BY id DESC',
-              ['%' . $q . '%', '%' . $q . '%', '%' . $q . '%'])
+              array_fill(0, 3, '%' . like_escape($q) . '%'))
     : db_all('SELECT * FROM members ORDER BY id DESC');
 
 $pageTitle = $editing ? 'Edit Service' : ($action === 'new' ? 'New Service' : 'Services');

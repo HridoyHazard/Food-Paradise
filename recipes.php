@@ -27,7 +27,7 @@ $where  = [];
 $params = [];
 if ($q !== '') {
     $where[]  = '(r.title LIKE ? OR r.description LIKE ? OR r.ingredients LIKE ?)';
-    $like      = '%' . $q . '%';
+    $like      = '%' . like_escape($q) . '%';
     array_push($params, $like, $like, $like);
 }
 if ($category !== '') {

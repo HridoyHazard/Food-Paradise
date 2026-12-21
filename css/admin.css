@@ -32,6 +32,13 @@
 .admin-sidebar__footer { margin-top: auto; display: grid; gap: .25rem; border-top: 1px solid rgba(255,255,255,.1); padding-top: 1rem; }
 .admin-sidebar__footer a { color: #A79C90; font-size: .88rem; padding: .5rem .9rem; border-radius: 8px; display: flex; align-items: center; gap: .7rem; }
 .admin-sidebar__footer a:hover { background: rgba(255,255,255,.07); color: #fff; }
+.admin-sidebar__footer form { margin: 0; }
+.admin-sidebar__footer form button {
+  width: 100%; background: none; border: 0; cursor: pointer;
+  color: #A79C90; font-size: .88rem; padding: .5rem .9rem; border-radius: 8px;
+  display: flex; align-items: center; gap: .7rem; font-family: var(--font-body);
+}
+.admin-sidebar__footer form button:hover { background: rgba(255,255,255,.07); color: #fff; }
 
 /* Topbar + content */
 .admin-main { display: flex; flex-direction: column; min-width: 0; }

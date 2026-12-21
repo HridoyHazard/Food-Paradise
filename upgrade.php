@@ -2,7 +2,8 @@
 /**
  * Food Paradise — one-time, idempotent database upgrade.
  *
- * Open this page once after updating the code (e.g. http://localhost/food-paradise/upgrade.php).
+ * Open this page once after updating the code (e.g. http://localhost/food-paradise/upgrade.php),
+ * or run it from the server command line:  php upgrade.php
  * It is safe to run repeatedly: every step checks the current schema first.
  *
  * What it does:
@@ -10,18 +11,25 @@
  *      if they do not exist, and seeds recipes/gallery from the original site content.
  *   2. Adds `role` and `created_at` columns to the existing `users` table
  *      (all existing users and their data are preserved).
- *   3. Promotes the earliest-registered user to administrator so the
- *      admin dashboard is reachable.
+ *   3. Sets up an administrator account (see the security notes below).
  *   4. Verifies the uploads directory is protected.
+ *
+ * Security notes:
+ *   - Once an administrator exists, re-running requires being signed in as that admin.
+ *   - Creating or promoting an administrator is only possible from localhost or the
+ *     command line, so a stranger cannot claim the first account on a fresh install.
+ *   - A first user whose stored password is the known demo hash (md5 '123') is NOT
+ *     promoted; a dedicated admin account with a random password is created instead.
  *
  * DELETE THIS FILE after running it on a public server.
  */
 require __DIR__ . '/includes/bootstrap.php';
 
 $log = [];
-$step = function (string $message) use (&$log) {
-    $log[] = $message;
-    echo '<li>' . e($message) . '</li>';
+// Messages may contain trusted markup; dynamic values must be escaped by callers.
+$step = function (string $messageHtml) use (&$log) {
+    $log[] = strip_tags($messageHtml);
+    echo '<li>' . $messageHtml . '</li>';
     flush();
 };
 
@@ -36,10 +44,29 @@ function column_exists(string $table, string $column): bool
 }
 
 header('Content-Type: text/html; charset=utf-8');
+
+/* ---------- Access control ----------------------------------------------
+ * - If an admin already exists, only that admin (signed in) may re-run.
+ * - Admin creation/promotion additionally requires localhost or CLI.
+ * ---------------------------------------------------------------------- */
+$isPrivileged = PHP_SAPI === 'cli' || in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+$hasAdmin = table_exists('users') && (int) db_val("SELECT COUNT(*) FROM users WHERE role = 'admin'") > 0;
+
+if ($hasAdmin && PHP_SAPI !== 'cli' && !is_admin()) {
+    http_response_code(403);
+    echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Upgrade — not allowed</title>
+    <style>body{font-family:system-ui,sans-serif;max-width:640px;margin:4rem auto;padding:0 1rem;color:#241F20;background:#FBF7F1}h1{color:#C8553D}</style></head><body>
+    <h1>Upgrade not available</h1>
+    <p>This site has already been upgraded and has an administrator account.
+    To run the upgrade again, sign in as an administrator first, or run
+    <code>php upgrade.php</code> on the server.</p></body></html>';
+    exit;
+}
+
 echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Food Paradise — Upgrade</title>
 <style>body{font-family:system-ui,Segoe UI,sans-serif;max-width:720px;margin:3rem auto;padding:0 1rem;color:#241F20;background:#FBF7F1}
 h1{color:#C8553D}li{margin:.5rem 0;padding:.6rem 1rem;background:#fff;border-radius:8px;list-style:none;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-a{color:#C8553D}ok{color:#3E7A4E;font-weight:600}</style></head><body>
+a{color:#C8553D}code{background:#F3ECE1;padding:2px 6px;border-radius:4px}</style></head><body>
 <h1>Food Paradise — Database Upgrade</h1><ul>';
 
 /* ---------- Step 0: base tables (fresh install without importing the SQL) ---------- */
@@ -201,23 +228,35 @@ if (!(int) db_val('SELECT COUNT(*) FROM gallery_items')) {
     $step('Gallery already has photos — untouched.');
 }
 
-/* ---------- Step 7: promote the first user to admin ---------- */
+/* ---------- Step 7: set up an administrator ---------- */
 $adminCount = (int) db_val("SELECT COUNT(*) FROM users WHERE role = 'admin'");
 if ($adminCount === 0) {
-    $first = db_one('SELECT id, username FROM users ORDER BY id ASC LIMIT 1');
-    if ($first) {
-        db_exec('UPDATE users SET role = "admin" WHERE id = ?', [$first['id']]);
-        $step('Promoted <strong>' . $first['username'] . '</strong> (the first registered user) to administrator. '
-            . 'Sign in with their existing credentials to reach the admin dashboard. '
-            . 'You can manage roles from Admin → Users.');
+    if (!$isPrivileged) {
+        $step('No administrator exists yet. For security, creating or promoting an admin account only works '
+            . 'from <strong>localhost</strong> or the <strong>command line</strong> — this stops a stranger from '
+            . 'claiming the first account on a fresh install. Run <code>php upgrade.php</code> on the server '
+            . '(or open this page from localhost) to finish setting one up.');
     } else {
-        // Fresh install with no accounts: create one admin so the dashboard is reachable.
-        $password = bin2hex(random_bytes(6)); // shown once below
-        db_insert('INSERT INTO users (username, email, password, role, created_at) VALUES (?, ?, ?, "admin", NOW())',
-            ['admin', 'admin@foodparadise.local', password_hash($password, PASSWORD_DEFAULT)]);
-        $step('No existing users found — created an administrator account: '
-            . 'username <strong>admin</strong>, password <strong>' . $password . '</strong>. '
-            . '<em>Write this down now (it is shown only once) and change it after signing in.</em>');
+        $first = db_one('SELECT id, username, password FROM users ORDER BY id ASC LIMIT 1');
+        $knownDemoHash = $first && hash_equals(md5('123'), $first['password']); // public demo credential
+
+        if ($first && !$knownDemoHash) {
+            db_exec('UPDATE users SET role = "admin" WHERE id = ?', [$first['id']]);
+            $step('Promoted <strong>' . e($first['username']) . '</strong> (the first registered user) to administrator. '
+                . 'Sign in with their existing credentials to reach the admin dashboard. '
+                . 'You can manage roles from Admin → Users.');
+        } else {
+            // No trustworthy existing account: create a dedicated admin with a random password.
+            $password = bin2hex(random_bytes(6)); // hex — safe to embed unescaped
+            db_insert('INSERT INTO users (username, email, password, role, created_at) VALUES (?, ?, ?, "admin", NOW())',
+                ['admin', 'admin@foodparadise.local', password_hash($password, PASSWORD_DEFAULT)]);
+            $reason = $first
+                ? 'The first user still uses the public demo password, so they were <em>not</em> promoted.'
+                : 'No user accounts exist yet.';
+            $step($reason . ' Created an administrator account: username <strong>admin</strong>, '
+                . 'password <strong>' . $password . '</strong>. '
+                . '<em>Write this down now (it is shown only once) and change it after signing in.</em>');
+        }
     }
 } else {
     $step('An administrator already exists — skipped.');

@@ -50,7 +50,10 @@ $user = current_user();
             <?php if ($user['role'] === 'admin'): ?>
               <a href="<?= url('admin/index.php') ?>"><i class="fa-solid fa-gauge-high"></i> Admin Dashboard</a>
             <?php endif; ?>
-            <a href="<?= url('logout.php') ?>"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</a>
+            <form method="POST" action="<?= url('logout.php') ?>" class="logout-form">
+              <?= csrf_field() ?>
+              <button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</button>
+            </form>
           </div>
         </div>
       <?php else: ?>
