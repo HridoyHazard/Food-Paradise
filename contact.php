@@ -15,16 +15,16 @@ if (!content_tables_ready()) {
     redirect(url('index.php#contact'));
 }
 
-$name    = trim($_POST['name'] ?? '');
-$email   = trim($_POST['email'] ?? '');
-$subject = trim($_POST['subject'] ?? '');
-$message = trim($_POST['message'] ?? '');
+$name    = trim((string) ($_POST['name'] ?? ''));
+$email   = trim((string) ($_POST['email'] ?? ''));
+$subject = trim((string) ($_POST['subject'] ?? ''));
+$message = trim((string) ($_POST['message'] ?? ''));
 
 if ($name === '' || mb_strlen($name) > 100) {
     flash_set('error', 'Please enter your name (up to 100 characters).');
     redirect(url('index.php#contact'));
 }
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 200) {
     flash_set('error', 'Please enter a valid email address.');
     redirect(url('index.php#contact'));
 }

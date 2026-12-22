@@ -20,19 +20,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $category = trim($_POST['category'] ?? '');
         $editId   = (int) ($_POST['id'] ?? 0);
 
+        // Failed validation: remember what the admin typed and return to the form.
+        $fail = function (string $message) use ($editId): void {
+            form_stash_set('admin_gallery', array_intersect_key($_POST, ['title' => 1, 'category' => 1]));
+            flash_set('error', $message);
+            redirect($editId > 0
+                ? url('admin/gallery.php?action=edit&id=' . $editId)
+                : url('admin/gallery.php?action=new'));
+        };
+
         if ($title === '' || mb_strlen($title) > 200) {
-            flash_set('error', 'Please provide a title (up to 200 characters).');
-            redirect(url('admin/gallery.php'));
+            $fail('Please provide a title (up to 200 characters).');
         }
         if (!in_array($category, CATEGORIES, true)) {
-            flash_set('error', 'Please choose a valid category.');
-            redirect(url('admin/gallery.php'));
+            $fail('Please choose a valid category.');
         }
 
         $upload = handle_image_upload('image');
         if (!$upload['ok']) {
-            flash_set('error', $upload['error']);
-            redirect(url('admin/gallery.php'));
+            $fail($upload['error']);
         }
 
         if ($editId > 0) {
@@ -50,8 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash_set('success', 'Gallery photo updated.');
         } else {
             if ($upload['filename'] === null) {
-                flash_set('error', 'Please choose an image to upload.');
-                redirect(url('admin/gallery.php?action=new'));
+                $fail('Please choose an image to upload.');
             }
             db_insert('INSERT INTO gallery_items (title, category, image, created_at) VALUES (?, ?, ?, NOW())',
                 [$title, $category, $upload['filename']]);
@@ -89,6 +94,11 @@ if ($action === 'edit') {
 
 $items = db_all('SELECT * FROM gallery_items ORDER BY category, id');
 
+// Re-fill the form with the admin's last submitted values after a failed save.
+$form = ($action === 'new' || $editing)
+    ? array_merge($editing ?? [], form_stash_get('admin_gallery'))
+    : [];
+
 $pageTitle = $editing ? 'Edit Photo' : ($action === 'new' ? 'Add Photo' : 'Gallery');
 $active = 'gallery';
 require __DIR__ . '/includes/header.php';
@@ -109,13 +119,13 @@ require __DIR__ . '/includes/header.php';
 
       <div class="form-group">
         <label for="g-title">Title *</label>
-        <input type="text" id="g-title" name="title" required maxlength="200" value="<?= e($editing['title'] ?? '') ?>">
+        <input type="text" id="g-title" name="title" required maxlength="200" value="<?= e($form['title'] ?? '') ?>">
       </div>
       <div class="form-group">
         <label for="g-category">Category *</label>
         <select id="g-category" name="category" required>
           <?php foreach (CATEGORIES as $cat): ?>
-            <option value="<?= e($cat) ?>" <?= ($editing['category'] ?? '') === $cat ? 'selected' : '' ?>><?= e($cat) ?></option>
+            <option value="<?= e($cat) ?>" <?= ($form['category'] ?? '') === $cat ? 'selected' : '' ?>><?= e($cat) ?></option>
           <?php endforeach; ?>
         </select>
       </div>

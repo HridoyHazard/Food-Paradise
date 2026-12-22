@@ -17,10 +17,12 @@
  *
  * Security notes:
  *   - Once an administrator exists, re-running requires being signed in as that admin.
- *   - Creating or promoting an administrator is only possible from localhost or the
- *     command line, so a stranger cannot claim the first account on a fresh install.
- *   - A first user whose stored password is the known demo hash (md5 '123') is NOT
- *     promoted; a dedicated admin account with a random password is created instead.
+ *   - Creating an administrator is only possible from localhost or the command line,
+ *     so a stranger cannot claim the first account on a fresh install.
+ *   - An existing account is only promoted when the operator explicitly asks for it
+ *     (upgrade.php?promote=USERNAME). By default a dedicated admin account with a
+ *     random password is created, so no account an attacker may have reached before
+ *     the upgrade (e.g. the public demo logins) can ever be promoted silently.
  *
  * DELETE THIS FILE after running it on a public server.
  */
@@ -344,25 +346,38 @@ if ($adminCount === 0) {
             . 'claiming the first account on a fresh install. Run <code>php upgrade.php</code> on the server '
             . '(or open this page from localhost) to finish setting one up.');
     } else {
-        $first = db_one('SELECT id, username, password FROM users ORDER BY id ASC LIMIT 1');
-        $knownDemoHash = $first && hash_equals(md5('123'), $first['password']); // public demo credential
+        // An existing account is promoted ONLY when the operator names it explicitly
+        // (?promote=USERNAME on the web, `php upgrade.php promote=USERNAME` on the CLI).
+        // This cannot be triggered by data an attacker influenced (e.g. the public
+        // demo accounts), and works even behind a reverse proxy.
+        $promote = trim((string) ($_GET['promote'] ?? ''));
+        if ($promote === '' && PHP_SAPI === 'cli' && !empty($argv[1]) && preg_match('/^promote=(.+)$/i', $argv[1], $m)) {
+            $promote = trim($m[1]);
+        }
 
-        if ($first && !$knownDemoHash) {
-            db_exec('UPDATE users SET role = "admin" WHERE id = ?', [$first['id']]);
-            $step('Promoted <strong>' . e($first['username']) . '</strong> (the first registered user) to administrator. '
+        $target = $promote !== ''
+            ? db_one('SELECT id, username FROM users WHERE username = ? LIMIT 1', [$promote])
+            : null;
+
+        if ($target) {
+            db_exec('UPDATE users SET role = "admin" WHERE id = ?', [$target['id']]);
+            $step('Promoted <strong>' . e($target['username']) . '</strong> to administrator as requested. '
                 . 'Sign in with their existing credentials to reach the admin dashboard. '
                 . 'You can manage roles from Admin → Users.');
         } else {
-            // No trustworthy existing account: create a dedicated admin with a random password.
+            if ($promote !== '') {
+                $step('No account named <strong>' . e($promote) . '</strong> exists — creating a dedicated '
+                    . 'administrator instead.');
+            }
+            // Default: create a dedicated admin with a random password.
             $password = bin2hex(random_bytes(6)); // hex — safe to embed unescaped
             db_insert('INSERT INTO users (username, email, password, role, created_at) VALUES (?, ?, ?, "admin", NOW())',
                 ['admin', 'admin@foodparadise.local', password_hash($password, PASSWORD_DEFAULT)]);
-            $reason = $first
-                ? 'The first user still uses the public demo password, so they were <em>not</em> promoted.'
-                : 'No user accounts exist yet.';
-            $step($reason . ' Created an administrator account: username <strong>admin</strong>, '
+            $step('Created an administrator account: username <strong>admin</strong>, '
                 . 'password <strong>' . $password . '</strong>. '
-                . '<em>Write this down now (it is shown only once) and change it after signing in.</em>');
+                . '<em>Write this down now (it is shown only once) and change it after signing in.</em> '
+                . 'To promote an existing member instead, re-run this page as '
+                . '<code>upgrade.php?promote=their_username</code>.');
         }
     }
 } else {

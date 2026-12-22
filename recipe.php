@@ -95,13 +95,15 @@ require __DIR__ . '/includes/header.php';
             <span class="like-btn__count"><?= (int) $recipe['likes'] > 0 ? number_format((int) $recipe['likes']) : '' ?></span>
             <span class="like-btn__label"><?= $liked ? 'Loved' : 'Love this' ?></span>
           </button>
-          <?php if (!empty($recipe['article_url'])): ?>
-            <a class="btn btn--ghost" href="<?= e($recipe['article_url']) ?>" target="_blank" rel="noopener noreferrer">
+          <?php $articleUrl = safe_url($recipe['article_url'] ?? ''); ?>
+          <?php if ($articleUrl !== ''): ?>
+            <a class="btn btn--ghost" href="<?= e($articleUrl) ?>" target="_blank" rel="noopener noreferrer">
               <i class="fa-regular fa-newspaper"></i> Read Article
             </a>
           <?php endif; ?>
-          <?php if (!empty($recipe['video_url'])): ?>
-            <a class="btn btn--ghost" href="<?= e($recipe['video_url']) ?>" target="_blank" rel="noopener noreferrer">
+          <?php $videoUrl = safe_url($recipe['video_url'] ?? ''); ?>
+          <?php if ($videoUrl !== ''): ?>
+            <a class="btn btn--ghost" href="<?= e($videoUrl) ?>" target="_blank" rel="noopener noreferrer">
               <i class="fa-brands fa-youtube"></i> Watch Video
             </a>
           <?php endif; ?>

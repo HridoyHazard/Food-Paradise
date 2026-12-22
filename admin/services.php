@@ -27,28 +27,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $isActive    = isset($_POST['is_active']) ? 1 : 0;
         $editId      = (int) ($_POST['id'] ?? 0);
 
-        $formUrl = $editId > 0
-            ? url('admin/services.php?action=edit&id=' . $editId)
-            : url('admin/services.php?action=new');
+        // Failed validation: remember what the admin typed and return to the form.
+        $fail = function (string $message) use ($editId): void {
+            form_stash_set('admin_service', array_intersect_key($_POST, [
+                'title' => 1, 'description' => 1, 'provider' => 1, 'price' => 1,
+                'duration' => 1, 'payment_method' => 1, 'icon' => 1,
+            ]) + ['is_active' => isset($_POST['is_active']) ? 1 : 0]);
+            flash_set('error', $message);
+            redirect($editId > 0
+                ? url('admin/services.php?action=edit&id=' . $editId)
+                : url('admin/services.php?action=new'));
+        };
 
         if ($title === '' || mb_strlen($title) > 200) {
-            flash_set('error', 'Please provide a service name (up to 200 characters).');
-            redirect($formUrl);
+            $fail('Please provide a service name (up to 200 characters).');
         }
         if (mb_strlen($description) > 3000) {
-            flash_set('error', 'Please keep the description under 3000 characters.');
-            redirect($formUrl);
+            $fail('Please keep the description under 3000 characters.');
         }
         if (mb_strlen($provider) > 200 || mb_strlen($duration) > 100 || mb_strlen($payment) > 100) {
-            flash_set('error', 'One of the fields is too long. Please shorten it and try again.');
-            redirect($formUrl);
+            $fail('One of the fields is too long. Please shorten it and try again.');
         }
         if ($priceRaw === '') {
             $priceRaw = '0';
         }
         if (!is_numeric($priceRaw) || (float) $priceRaw < 0 || (float) $priceRaw > 9999999.99) {
-            flash_set('error', 'Please enter a valid price (0 or more).');
-            redirect($formUrl);
+            $fail('Please enter a valid price (0 or more).');
         }
         $price = round((float) $priceRaw, 2);
         if (!isset(SERVICE_ICONS[$icon])) {
@@ -57,8 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $upload = handle_image_upload('image');
         if (!$upload['ok']) {
-            flash_set('error', $upload['error']);
-            redirect($formUrl);
+            $fail($upload['error']);
         }
         $removeImage = !empty($_POST['remove_image']);
 
@@ -132,14 +135,24 @@ if ($action === 'edit') {
 }
 
 $q = trim($_GET['q'] ?? '');
-$baseSelect = 'SELECT s.*, (SELECT COUNT(*) FROM service_bookings b WHERE b.service_id = s.id) AS booking_count
-               FROM services s';
-$services = $q !== ''
-    ? db_all(
-        "$baseSelect WHERE s.title LIKE ? OR s.provider LIKE ? OR s.description LIKE ? ORDER BY s.id ASC",
-        array_fill(0, 3, '%' . like_escape($q) . '%')
-    )
-    : db_all("$baseSelect ORDER BY s.id ASC");
+
+// Re-fill the form with the admin's last submitted values after a failed save.
+$form = ($action === 'new' || $editing)
+    ? array_merge($editing ?? [], form_stash_get('admin_service'))
+    : [];
+
+$page      = max(1, (int) ($_GET['page'] ?? 1));
+$perPage   = 20;
+$like      = $q !== '' ? '%' . like_escape($q) . '%' : null;
+$whereSql  = $like !== null ? "WHERE s.title LIKE ? ESCAPE '!' OR s.provider LIKE ? ESCAPE '!' OR s.description LIKE ? ESCAPE '!'" : '';
+$countP    = $like !== null ? [$like, $like, $like] : [];
+$offset    = ($page - 1) * $perPage;
+$totalRows = (int) db_val("SELECT COUNT(*) FROM services s $whereSql", $countP);
+$services  = db_all(
+    "SELECT s.*, (SELECT COUNT(*) FROM service_bookings b WHERE b.service_id = s.id) AS booking_count
+     FROM services s $whereSql ORDER BY s.id ASC LIMIT $perPage OFFSET $offset",
+    $countP
+);
 
 $pageTitle = $editing ? 'Edit Service' : ($action === 'new' ? 'New Service' : 'Services');
 $active = 'services';
@@ -161,31 +174,31 @@ require __DIR__ . '/includes/header.php';
 
       <div class="form-group">
         <label for="s-title">Service name *</label>
-        <input type="text" id="s-title" name="title" required maxlength="200" value="<?= e($editing['title'] ?? '') ?>">
+        <input type="text" id="s-title" name="title" required maxlength="200" value="<?= e($form['title'] ?? '') ?>">
       </div>
       <div class="form-group">
         <label for="s-provider">Provider / organization</label>
-        <input type="text" id="s-provider" name="provider" maxlength="200" value="<?= e($editing['provider'] ?? '') ?>" placeholder="Star Pacific">
+        <input type="text" id="s-provider" name="provider" maxlength="200" value="<?= e($form['provider'] ?? '') ?>" placeholder="Star Pacific">
       </div>
 
       <div class="form-group full">
         <label for="s-desc">Description</label>
-        <textarea id="s-desc" name="description" maxlength="3000" rows="4" placeholder="What does this service include?"><?= e($editing['description'] ?? '') ?></textarea>
+        <textarea id="s-desc" name="description" maxlength="3000" rows="4" placeholder="What does this service include?"><?= e($form['description'] ?? '') ?></textarea>
       </div>
 
       <div class="form-group">
         <label for="s-price">Price (৳)</label>
         <input type="number" id="s-price" name="price" min="0" max="9999999.99" step="0.01"
-               value="<?= e($editing['price'] ?? '0') ?>">
+               value="<?= e($form['price'] ?? '0') ?>">
         <p class="form-hint">Leave as 0 to show “On request”.</p>
       </div>
       <div class="form-group">
         <label for="s-duration">Duration</label>
-        <input type="text" id="s-duration" name="duration" maxlength="100" value="<?= e($editing['duration'] ?? '') ?>" placeholder="e.g. 2 hours / 1 session">
+        <input type="text" id="s-duration" name="duration" maxlength="100" value="<?= e($form['duration'] ?? '') ?>" placeholder="e.g. 2 hours / 1 session">
       </div>
       <div class="form-group">
         <label for="s-payment">Payment method</label>
-        <input type="text" id="s-payment" name="payment_method" maxlength="100" value="<?= e($editing['payment_method'] ?? '') ?>"
+        <input type="text" id="s-payment" name="payment_method" maxlength="100" value="<?= e($form['payment_method'] ?? '') ?>"
                list="payment-methods" placeholder="Bank / PayPal / bKash / Cash">
         <datalist id="payment-methods">
           <option value="Bank"><option value="PayPal"><option value="bKash"><option value="Cash">
@@ -195,7 +208,7 @@ require __DIR__ . '/includes/header.php';
         <label for="s-icon">Icon <span class="muted">(shown when there is no photo)</span></label>
         <select id="s-icon" name="icon">
           <?php foreach (SERVICE_ICONS as $key => $label): ?>
-            <option value="<?= e($key) ?>" <?= ($editing['icon'] ?? 'fa-bell-concierge') === $key ? 'selected' : '' ?>>
+            <option value="<?= e($key) ?>" <?= ($form['icon'] ?? 'fa-bell-concierge') === $key ? 'selected' : '' ?>>
               <?= e($label) ?>
             </option>
           <?php endforeach; ?>
@@ -227,7 +240,7 @@ require __DIR__ . '/includes/header.php';
 
       <div class="form-group full">
         <label class="checkbox-label">
-          <input type="checkbox" name="is_active" value="1" <?= !isset($editing['is_active']) || (int) $editing['is_active'] === 1 ? 'checked' : '' ?>>
+          <input type="checkbox" name="is_active" value="1" <?= !isset($form['is_active']) || (int) $form['is_active'] === 1 ? 'checked' : '' ?>>
           Visible on the public Services page (members can book it)
         </label>
       </div>
@@ -242,7 +255,7 @@ require __DIR__ . '/includes/header.php';
 
   <div class="panel">
     <div class="panel__head">
-      <h2>All Services (<?= count($services) ?>)</h2>
+      <h2>All Services (<?= $totalRows ?>)</h2>
       <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
         <form method="GET" class="search-box" style="flex:0 1 240px;" role="search">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -311,6 +324,8 @@ require __DIR__ . '/includes/header.php';
         </tbody>
       </table>
     </div>
+
+    <?= paginate($totalRows, $perPage, $page) ?>
   </div>
 
 <?php endif; ?>

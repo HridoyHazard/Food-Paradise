@@ -35,6 +35,26 @@ function flash_render(): string
          . '<button type="button" class="alert__close" aria-label="Dismiss">&times;</button></div>';
 }
 
+/**
+ * Stash submitted form values so a form can be re-filled after a
+ * failed-validation redirect (the admin's typing is not lost).
+ */
+function form_stash_set(string $key, array $data): void
+{
+    $_SESSION['form_stash'][$key] = $data;
+}
+
+/** One-shot: pop the stashed form values for the given key (empty array if none). */
+function form_stash_get(string $key): array
+{
+    if (empty($_SESSION['form_stash'][$key]) || !is_array($_SESSION['form_stash'][$key])) {
+        return [];
+    }
+    $data = $_SESSION['form_stash'][$key];
+    unset($_SESSION['form_stash'][$key]);
+    return $data;
+}
+
 /** Build a URL that respects BASE_URL. */
 function url(string $path = ''): string
 {
@@ -152,12 +172,16 @@ function booking_counts(array $bookings): array
 }
 
 /**
- * Escape LIKE wildcards in a user-supplied search term so '%' and '_'
- * match literally (MySQL's default LIKE escape character is backslash).
+ * Escape LIKE wildcards in a user-supplied search term so '%', '_' and '!'
+ * match literally. Uses '!' as the escape character and must be paired with
+ * an explicit `ESCAPE '!'` clause in the query — this works regardless of
+ * the server's NO_BACKSLASH_ESCAPES sql_mode.
  */
 function like_escape(string $term): string
 {
-    return addcslashes($term, '\\%_');
+    $term = str_replace('!', '!!', $term);
+    $term = str_replace('%', '!%', $term);
+    return str_replace('_', '!_', $term);
 }
 
 /** Abort to upgrade.php when the database has not been migrated yet. */
@@ -180,6 +204,8 @@ function upgrade_notice(): string
 
 /**
  * Cancel one of a user's own service bookings (pending or confirmed only).
+ * The UPDATE itself re-checks the status so a concurrent change (e.g. an
+ * administrator completing the booking) can never be overwritten.
  * @return array{ok:bool,error?:string}
  */
 function cancel_service_booking(int $bookingId, int $userId): array
@@ -191,8 +217,14 @@ function cancel_service_booking(int $bookingId, int $userId): array
     if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
         return ['ok' => false, 'error' => 'Only pending or confirmed bookings can be cancelled.'];
     }
-    db_exec('UPDATE service_bookings SET status = "cancelled", updated_at = NOW() WHERE id = ? AND user_id = ?',
-        [$bookingId, $userId]);
+    $changed = db_exec(
+        "UPDATE service_bookings SET status = 'cancelled', updated_at = NOW()
+         WHERE id = ? AND user_id = ? AND status IN ('pending', 'confirmed')",
+        [$bookingId, $userId]
+    );
+    if ($changed === 0) {
+        return ['ok' => false, 'error' => 'That booking is no longer pending or confirmed.'];
+    }
     return ['ok' => true];
 }
 
@@ -227,23 +259,34 @@ function reschedule_service_booking(int $bookingId, int $userId, string $date, s
         return ['ok' => false, 'error' => 'Please keep your notes under 1000 characters.'];
     }
 
-    $duplicate = db_val(
-        "SELECT id FROM service_bookings
-         WHERE service_id = ? AND user_id = ? AND booking_date = ? AND time_slot = ?
-           AND status IN ('pending', 'confirmed') AND id <> ? LIMIT 1",
-        [$booking['service_id'], $userId, $date, $slot, $bookingId]
-    );
-    if ($duplicate) {
-        return ['ok' => false, 'error' => 'You already have another booking for this service in that time slot.'];
-    }
+    // Serialize per member (lock their users row) so the duplicate check and
+    // the update cannot race a concurrent booking request from the same account.
+    db()->begin_transaction();
+    try {
+        db_one('SELECT id FROM users WHERE id = ? FOR UPDATE', [$userId]);
+        $duplicate = db_val(
+            "SELECT id FROM service_bookings
+             WHERE service_id = ? AND user_id = ? AND booking_date = ? AND time_slot = ?
+               AND status IN ('pending', 'confirmed') AND id <> ? LIMIT 1",
+            [$booking['service_id'], $userId, $date, $slot, $bookingId]
+        );
+        if ($duplicate) {
+            db()->commit();
+            return ['ok' => false, 'error' => 'You already have another booking for this service in that time slot.'];
+        }
 
-    db_exec(
-        "UPDATE service_bookings
-         SET booking_date = ?, time_slot = ?, notes = ?, status = 'pending',
-             rescheduled_at = NOW(), updated_at = NOW()
-         WHERE id = ? AND user_id = ?",
-        [$date, $slot, $notes, $bookingId, $userId]
-    );
+        db_exec(
+            "UPDATE service_bookings
+             SET booking_date = ?, time_slot = ?, notes = ?, status = 'pending',
+                 rescheduled_at = NOW(), updated_at = NOW()
+             WHERE id = ? AND user_id = ?",
+            [$date, $slot, $notes, $bookingId, $userId]
+        );
+        db()->commit();
+    } catch (Throwable $e) {
+        db()->rollback();
+        throw $e;
+    }
     return ['ok' => true];
 }
 
@@ -286,6 +329,29 @@ function safe_next_path(?string $next): ?string
         return null;
     }
     return $next;
+}
+
+/**
+ * A URL safe to place in an href attribute: only http(s) and protocol-relative
+ * or relative URLs pass. Blocks scheme-based values such as `javascript:…`
+ * that HTML-escaping alone cannot neutralise.
+ */
+function safe_url(?string $url): string
+{
+    $url = trim((string) $url);
+    if ($url === '') {
+        return '';
+    }
+    if (preg_match('#^([a-z][a-z0-9+.-]*)://#i', $url, $m)) {
+        return in_array(strtolower($m[1]), ['http', 'https'], true) ? $url : '';
+    }
+    if (strpos($url, '//') === 0) {
+        return $url;
+    }
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
+        return ''; // any other scheme (javascript:, data:, mailto:, …)
+    }
+    return $url;
 }
 
 /** Resolve an image reference (uploads filename or img/ path) to a safe URL. */

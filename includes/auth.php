@@ -21,7 +21,13 @@ function current_user(): ?array
     }
     static $user = null;
     if ($user === null) {
-        $user = db_one('SELECT id, username, email, role, created_at FROM users WHERE id = ?', [$_SESSION['user_id']]);
+        try {
+            $user = db_one('SELECT id, username, email, role, created_at FROM users WHERE id = ?', [$_SESSION['user_id']]);
+        } catch (Throwable $e) {
+            // Pre-upgrade schema (role/created_at missing) — treat as signed
+            // out instead of a fatal error until upgrade.php has been run.
+            return null;
+        }
         if (!$user) { // account deleted mid-session
             unset($_SESSION['user_id']);
             return null;
@@ -111,7 +117,7 @@ function register_user(string $username, string $email, string $password): array
     if (mb_strlen($username) < 3 || mb_strlen($username) > 50) {
         return ['ok' => false, 'error' => 'Username must be 3–50 characters.'];
     }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 200) {
         return ['ok' => false, 'error' => 'Please enter a valid email address.'];
     }
     if (strlen($password) < 8) {
@@ -124,8 +130,16 @@ function register_user(string $username, string $email, string $password): array
         return ['ok' => false, 'error' => 'That username is already taken.'];
     }
 
-    db_insert('INSERT INTO users (username, email, password, role, created_at) VALUES (?, ?, ?, "user", NOW())',
-        [$username, $email, password_hash($password, PASSWORD_DEFAULT)]);
+    try {
+        db_insert('INSERT INTO users (username, email, password, role, created_at) VALUES (?, ?, ?, "user", NOW())',
+            [$username, $email, password_hash($password, PASSWORD_DEFAULT)]);
+    } catch (mysqli_sql_exception $e) {
+        // Two registrations with the same username/email raced past the checks above.
+        if ($e->getCode() === 1062) {
+            return ['ok' => false, 'error' => 'That username or email is already taken.'];
+        }
+        throw $e;
+    }
     return ['ok' => true];
 }
 
@@ -151,7 +165,15 @@ function update_user_profile(int $userId, string $username, string $email): arra
         return ['ok' => false, 'error' => 'That username is already taken.'];
     }
 
-    db_exec('UPDATE users SET username = ?, email = ? WHERE id = ?', [$username, $email, $userId]);
+    try {
+        db_exec('UPDATE users SET username = ?, email = ? WHERE id = ?', [$username, $email, $userId]);
+    } catch (mysqli_sql_exception $e) {
+        // A concurrent profile update raced past the uniqueness checks above.
+        if ($e->getCode() === 1062) {
+            return ['ok' => false, 'error' => 'That username or email is already taken.'];
+        }
+        throw $e;
+    }
     return ['ok' => true];
 }
 

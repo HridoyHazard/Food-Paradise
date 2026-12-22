@@ -17,8 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($do === 'update_info') {
         $result = update_user_profile(
             (int) $user['id'],
-            $_POST['username'] ?? '',
-            $_POST['email'] ?? ''
+            (string) ($_POST['username'] ?? ''),
+            (string) ($_POST['email'] ?? '')
         );
         if ($result['ok']) {
             flash_set('success', 'Your profile details have been updated.');
@@ -29,13 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($do === 'change_password') {
-        $new     = $_POST['new_password'] ?? '';
-        $confirm = $_POST['confirm_password'] ?? '';
+        $new     = (string) ($_POST['new_password'] ?? '');
+        $confirm = (string) ($_POST['confirm_password'] ?? '');
         if ($new !== $confirm) {
             flash_set('error', 'The new password and its confirmation do not match.');
             redirect(url('profile.php#password'));
         }
-        $result = change_user_password((int) $user['id'], $_POST['current_password'] ?? '', $new);
+        $result = change_user_password((int) $user['id'], (string) ($_POST['current_password'] ?? ''), $new);
         if ($result['ok']) {
             flash_set('success', 'Your password has been changed.');
         } else {
@@ -62,9 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? reschedule_service_booking(
                 (int) ($_POST['booking_id'] ?? 0),
                 (int) $user['id'],
-                trim($_POST['booking_date'] ?? ''),
-                trim($_POST['time_slot'] ?? ''),
-                trim($_POST['notes'] ?? '')
+                trim((string) ($_POST['booking_date'] ?? '')),
+                trim((string) ($_POST['time_slot'] ?? '')),
+                trim((string) ($_POST['notes'] ?? ''))
             )
             : ['ok' => false, 'error' => 'Booking is not available until the database upgrade has been run.'];
         if ($result['ok']) {
@@ -102,13 +102,15 @@ require __DIR__ . '/includes/header.php';
         <div class="profile-avatar" aria-hidden="true"><?= e($initial) ?></div>
         <div class="profile-hero__text">
           <span class="eyebrow">My Profile</span>
-          <h1><?= e($user['username']) ?></h1>
-          <div class="profile-hero__meta">
-            <span class="meta-chip"><i class="fa-regular fa-envelope" aria-hidden="true"></i> <?= e($user['email']) ?></span>
-            <span class="meta-chip"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Member since <?= e($memberSince) ?></span>
+          <div class="profile-hero__title">
+            <h1><?= e($user['username']) ?></h1>
             <span class="status-badge status-badge--<?= $isAdmin ? 'completed' : 'confirmed' ?>">
               <?= $isAdmin ? 'Administrator' : 'Member' ?>
             </span>
+          </div>
+          <div class="profile-hero__meta">
+            <span class="meta-chip"><i class="fa-regular fa-envelope" aria-hidden="true"></i> <?= e($user['email']) ?></span>
+            <span class="meta-chip"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Member since <?= e($memberSince) ?></span>
           </div>
         </div>
       </div>
@@ -149,7 +151,7 @@ require __DIR__ . '/includes/header.php';
 
     <div class="profile-grid">
 
-      <!-- ============ Service bookings ============ -->
+      <!-- ============ Service bookings (main column) ============ -->
       <div class="profile-col profile-col--main">
         <section class="profile-panel" id="bookings" aria-labelledby="bookings-title">
           <div class="profile-panel__head">
@@ -184,8 +186,10 @@ require __DIR__ . '/includes/header.php';
         </section>
       </div>
 
-      <!-- ============ Account settings ============ -->
-      <div class="profile-col profile-col--side">
+      <!-- ============ Account settings (sidebar) ============ -->
+      <aside class="profile-col profile-col--side" aria-label="Account settings">
+
+        <span class="eyebrow profile-side__label">Account settings</span>
 
         <section class="profile-panel" id="details" aria-labelledby="details-title">
           <div class="profile-panel__head">
@@ -245,7 +249,7 @@ require __DIR__ . '/includes/header.php';
           </form>
         </section>
 
-      </div>
+      </aside>
     </div>
 
   </div>

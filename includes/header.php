@@ -41,12 +41,6 @@ $user = current_user();
       <a href="<?= url('services.php') ?>"<?= $activeNav === 'services' ? ' class="is-active" aria-current="page"' : '' ?>>Services</a>
       <a href="<?= url('index.php') ?>#about">About</a>
       <a href="<?= url('index.php') ?>#contact">Contact</a>
-      <?php if (!$user): ?>
-        <div class="nav__auth">
-          <a class="btn btn--ghost btn--sm" href="<?= url('sign.php') ?>">Sign In</a>
-          <a class="btn btn--primary btn--sm" href="<?= url('sign.php?mode=signup') ?>">Join Free</a>
-        </div>
-      <?php endif; ?>
     </nav>
 
     <div class="site-header__actions">

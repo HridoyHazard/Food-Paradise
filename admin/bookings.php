@@ -57,18 +57,24 @@ if ($status !== 'all') {
 }
 if ($q !== '') {
     $like = '%' . like_escape($q) . '%';
-    $where[] = '(u.username LIKE ? OR u.email LIKE ? OR s.title LIKE ? OR b.notes LIKE ?)';
+    $where[] = "(u.username LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!' OR s.title LIKE ? ESCAPE '!' OR b.notes LIKE ? ESCAPE '!')";
     array_push($params, $like, $like, $like, $like);
 }
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
-$bookings = db_all(
+$page      = max(1, (int) ($_GET['page'] ?? 1));
+$perPage   = 25;
+$offset    = ($page - 1) * $perPage;
+$joinSql   = 'FROM service_bookings b
+              LEFT JOIN services s ON s.id = b.service_id
+              LEFT JOIN users u ON u.id = b.user_id';
+$totalRows = (int) db_val("SELECT COUNT(*) $joinSql $whereSql", $params);
+$bookings  = db_all(
     "SELECT b.*, s.title AS service_title, s.icon AS service_icon, u.username, u.email
-     FROM service_bookings b
-     LEFT JOIN services s ON s.id = b.service_id
-     LEFT JOIN users u ON u.id = b.user_id
+     $joinSql
      $whereSql
-     ORDER BY b.created_at DESC",
+     ORDER BY b.created_at DESC
+     LIMIT $perPage OFFSET $offset",
     $params
 );
 
@@ -88,7 +94,7 @@ require __DIR__ . '/includes/header.php';
 
 <div class="panel">
   <div class="panel__head">
-    <h2>Bookings (<?= count($bookings) ?>)</h2>
+    <h2>Bookings (<?= $totalRows ?>)</h2>
     <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
       <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -185,6 +191,8 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
+
+  <?= paginate($totalRows, $perPage, $page) ?>
 </div>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

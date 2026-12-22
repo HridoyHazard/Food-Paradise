@@ -34,12 +34,15 @@ $html = '
     </tr>';
 
 foreach ($rows as $row) {
+    // The core helvetica font has no glyph for the Bangla taka sign (U+09F3),
+    // so the receipt prints the currency as "BDT" instead.
+    $price = str_replace('৳', 'BDT ', (string) format_price($row['price']));
     $html .= '
     <tr>
       <td width="10%">' . (int) $row['id'] . '</td>
       <td width="32%">' . e($row['title']) . '</td>
       <td width="24%">' . e($row['provider']) . '</td>
-      <td width="18%">' . e(format_price($row['price'])) . '</td>
+      <td width="18%">' . e($price) . '</td>
       <td width="16%">' . e($row['payment_method']) . '</td>
     </tr>';
 }

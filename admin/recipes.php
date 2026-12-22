@@ -30,25 +30,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $difficulty  = in_array($_POST['difficulty'] ?? '', ['Easy', 'Medium', 'Hard'], true) ? $_POST['difficulty'] : 'Easy';
         $editId      = (int) ($_POST['id'] ?? 0);
 
+        // Failed validation: remember what the admin typed and return to the form.
+        $fail = function (string $message) use ($editId): void {
+            form_stash_set('admin_recipe', array_intersect_key($_POST, [
+                'title' => 1, 'category' => 1, 'description' => 1, 'ingredients' => 1, 'steps' => 1,
+                'video_url' => 1, 'article_url' => 1, 'prep_time' => 1, 'cook_time' => 1,
+                'servings' => 1, 'difficulty' => 1,
+            ]));
+            flash_set('error', $message);
+            redirect($editId > 0
+                ? url('admin/recipes.php?action=edit&id=' . $editId)
+                : url('admin/recipes.php?action=new'));
+        };
+
         if ($title === '' || mb_strlen($title) > 200) {
-            flash_set('error', 'Please provide a title (up to 200 characters).');
-            redirect(url('admin/recipes.php'));
+            $fail('Please provide a title (up to 200 characters).');
         }
         if (!in_array($category, CATEGORIES, true)) {
-            flash_set('error', 'Please choose a valid category.');
-            redirect(url('admin/recipes.php'));
+            $fail('Please choose a valid category.');
+        }
+        if (mb_strlen($description) > 1000) {
+            $fail('Please keep the short description under 1000 characters.');
+        }
+        if (mb_strlen($ingredients) > 5000 || mb_strlen($steps) > 5000) {
+            $fail('Please keep the ingredients and preparation steps under 5000 characters each.');
         }
         foreach (['video_url' => $videoUrl, 'article_url' => $articleUrl] as $label => $u) {
             if ($u !== '' && !filter_var($u, FILTER_VALIDATE_URL)) {
-                flash_set('error', 'Please provide a valid URL for the ' . str_replace('_', ' ', $label) . '.');
-                redirect(url('admin/recipes.php'));
+                $fail('Please provide a valid URL for the ' . str_replace('_', ' ', $label) . '.');
             }
         }
 
         $upload = handle_image_upload('image');
         if (!$upload['ok']) {
-            flash_set('error', $upload['error']);
-            redirect(url('admin/recipes.php'));
+            $fail($upload['error']);
         }
 
         if ($editId > 0) { // ---- update ----
@@ -120,14 +135,25 @@ if ($action === 'edit') {
     }
 }
 
-// Optional search on the list.
-$q = trim($_GET['q'] ?? '');
-$recipes = $q !== ''
-    ? db_all('SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
-              FROM recipes r WHERE r.title LIKE ? OR r.category LIKE ? ORDER BY r.created_at DESC',
-              array_fill(0, 2, '%' . like_escape($q) . '%'))
-    : db_all('SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
-              FROM recipes r ORDER BY r.created_at DESC');
+// Re-fill the form with the admin's last submitted values after a failed save.
+$form = ($action === 'new' || $editing)
+    ? array_merge($editing ?? [], form_stash_get('admin_recipe'))
+    : [];
+
+// Optional search + pagination on the list.
+$q         = trim($_GET['q'] ?? '');
+$page      = max(1, (int) ($_GET['page'] ?? 1));
+$perPage   = 20;
+$like      = $q !== '' ? '%' . like_escape($q) . '%' : null;
+$whereSql  = $like !== null ? "WHERE r.title LIKE ? ESCAPE '!' OR r.category LIKE ? ESCAPE '!'" : '';
+$countP    = $like !== null ? [$like, $like] : [];
+$offset    = ($page - 1) * $perPage;
+$totalRows = (int) db_val("SELECT COUNT(*) FROM recipes r $whereSql", $countP);
+$recipes   = db_all(
+    "SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
+     FROM recipes r $whereSql ORDER BY r.created_at DESC LIMIT $perPage OFFSET $offset",
+    $countP
+);
 
 $pageTitle = $editing ? 'Edit Recipe' : ($action === 'new' ? 'New Recipe' : 'Recipes');
 $active = 'recipes';
@@ -149,59 +175,59 @@ require __DIR__ . '/includes/header.php';
 
       <div class="form-group">
         <label for="f-title">Title *</label>
-        <input type="text" id="f-title" name="title" required maxlength="200" value="<?= e($editing['title'] ?? '') ?>">
+        <input type="text" id="f-title" name="title" required maxlength="200" value="<?= e($form['title'] ?? '') ?>">
       </div>
       <div class="form-group">
         <label for="f-category">Category *</label>
         <select id="f-category" name="category" required>
           <?php foreach (CATEGORIES as $cat): ?>
-            <option value="<?= e($cat) ?>" <?= ($editing['category'] ?? '') === $cat ? 'selected' : '' ?>><?= e($cat) ?></option>
+            <option value="<?= e($cat) ?>" <?= ($form['category'] ?? '') === $cat ? 'selected' : '' ?>><?= e($cat) ?></option>
           <?php endforeach; ?>
         </select>
       </div>
 
       <div class="form-group full">
         <label for="f-description">Short description</label>
-        <textarea id="f-description" name="description" maxlength="1000" rows="2"><?= e($editing['description'] ?? '') ?></textarea>
+        <textarea id="f-description" name="description" maxlength="1000" rows="2"><?= e($form['description'] ?? '') ?></textarea>
       </div>
 
       <div class="form-group">
         <label for="f-prep">Prep time (minutes)</label>
-        <input type="number" id="f-prep" name="prep_time" min="0" max="9999" value="<?= (int) ($editing['prep_time'] ?? 0) ?>">
+        <input type="number" id="f-prep" name="prep_time" min="0" max="9999" value="<?= (int) ($form['prep_time'] ?? 0) ?>">
       </div>
       <div class="form-group">
         <label for="f-cook">Cook time (minutes)</label>
-        <input type="number" id="f-cook" name="cook_time" min="0" max="9999" value="<?= (int) ($editing['cook_time'] ?? 0) ?>">
+        <input type="number" id="f-cook" name="cook_time" min="0" max="9999" value="<?= (int) ($form['cook_time'] ?? 0) ?>">
       </div>
       <div class="form-group">
         <label for="f-servings">Servings</label>
-        <input type="number" id="f-servings" name="servings" min="0" max="999" value="<?= (int) ($editing['servings'] ?? 0) ?>">
+        <input type="number" id="f-servings" name="servings" min="0" max="999" value="<?= (int) ($form['servings'] ?? 0) ?>">
       </div>
       <div class="form-group">
         <label for="f-difficulty">Difficulty</label>
         <select id="f-difficulty" name="difficulty">
           <?php foreach (['Easy', 'Medium', 'Hard'] as $d): ?>
-            <option value="<?= $d ?>" <?= ($editing['difficulty'] ?? 'Easy') === $d ? 'selected' : '' ?>><?= $d ?></option>
+            <option value="<?= $d ?>" <?= ($form['difficulty'] ?? 'Easy') === $d ? 'selected' : '' ?>><?= $d ?></option>
           <?php endforeach; ?>
         </select>
       </div>
 
       <div class="form-group full">
         <label for="f-ingredients">Ingredients — one per line</label>
-        <textarea id="f-ingredients" name="ingredients" rows="6" placeholder="500 g basmati rice&#10;2 onions, sliced"><?= e($editing['ingredients'] ?? '') ?></textarea>
+        <textarea id="f-ingredients" name="ingredients" maxlength="5000" rows="6" placeholder="500 g basmati rice&#10;2 onions, sliced"><?= e($form['ingredients'] ?? '') ?></textarea>
       </div>
       <div class="form-group full">
         <label for="f-steps">Preparation steps — one step per line</label>
-        <textarea id="f-steps" name="steps" rows="8" placeholder="Rinse the rice until the water runs clear.&#10;Fry the onions until golden."><?= e($editing['steps'] ?? '') ?></textarea>
+        <textarea id="f-steps" name="steps" maxlength="5000" rows="8" placeholder="Rinse the rice until the water runs clear.&#10;Fry the onions until golden."><?= e($form['steps'] ?? '') ?></textarea>
       </div>
 
       <div class="form-group">
         <label for="f-video">Video URL (YouTube etc.)</label>
-        <input type="url" id="f-video" name="video_url" value="<?= e($editing['video_url'] ?? '') ?>" placeholder="https://www.youtube.com/watch?v=…">
+        <input type="url" id="f-video" name="video_url" value="<?= e($form['video_url'] ?? '') ?>" placeholder="https://www.youtube.com/watch?v=…">
       </div>
       <div class="form-group">
         <label for="f-article">Article URL</label>
-        <input type="url" id="f-article" name="article_url" value="<?= e($editing['article_url'] ?? '') ?>" placeholder="https://example.com/my-article">
+        <input type="url" id="f-article" name="article_url" value="<?= e($form['article_url'] ?? '') ?>" placeholder="https://example.com/my-article">
       </div>
 
       <div class="form-group full">
@@ -224,7 +250,7 @@ require __DIR__ . '/includes/header.php';
 
   <div class="panel">
     <div class="panel__head">
-      <h2>All Recipes (<?= count($recipes) ?>)</h2>
+      <h2>All Recipes (<?= $totalRows ?>)</h2>
       <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
         <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -264,6 +290,8 @@ require __DIR__ . '/includes/header.php';
         </tbody>
       </table>
     </div>
+
+    <?= paginate($totalRows, $perPage, $page) ?>
   </div>
 
 <?php endif; ?>

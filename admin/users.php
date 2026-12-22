@@ -45,13 +45,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $q = trim($_GET['q'] ?? '');
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 20;
 $baseSelect = 'SELECT u.id, u.username, u.email, u.role, u.created_at,
                       (SELECT COUNT(*) FROM recipe_likes l WHERE l.user_id = u.id) AS like_count
                FROM users u';
-$users = $q !== ''
-    ? db_all("$baseSelect WHERE u.username LIKE ? OR u.email LIKE ? ORDER BY u.id DESC",
-              ['%' . like_escape($q) . '%', '%' . like_escape($q) . '%'])
-    : db_all("$baseSelect ORDER BY u.id DESC");
+$whereSql  = $q !== '' ? "WHERE u.username LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'" : '';
+$countP    = $q !== '' ? ['%' . like_escape($q) . '%', '%' . like_escape($q) . '%'] : [];
+$offset    = ($page - 1) * $perPage;
+$totalRows = (int) db_val("SELECT COUNT(*) FROM users u $whereSql", $countP);
+$users     = db_all("$baseSelect $whereSql ORDER BY u.id DESC LIMIT $perPage OFFSET $offset", $countP);
 
 $pageTitle = 'Users';
 $active = 'users';
@@ -60,7 +63,7 @@ require __DIR__ . '/includes/header.php';
 
 <div class="panel">
   <div class="panel__head">
-    <h2>Members (<?= count($users) ?>)</h2>
+    <h2>Members (<?= $totalRows ?>)</h2>
     <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
       <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
       <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search users…" aria-label="Search users">
@@ -87,7 +90,10 @@ require __DIR__ . '/includes/header.php';
           <td>
             <?php if ((int) $u['id'] !== (int) $me['id']): ?>
             <div class="actions">
-              <form method="POST" style="display:inline;">
+              <form method="POST" style="display:inline;"
+                    data-confirm="<?= $u['role'] === 'admin'
+                        ? 'Revoke administrator access for “' . e($u['username']) . '”?'
+                        : 'Give “' . e($u['username']) . '” full administrator access?' ?>">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="toggle_role">
                 <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
@@ -113,6 +119,8 @@ require __DIR__ . '/includes/header.php';
       </tbody>
     </table>
   </div>
+
+  <?= paginate($totalRows, $perPage, $page) ?>
 </div>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

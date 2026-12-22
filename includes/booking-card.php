@@ -62,6 +62,7 @@ $serviceTitle = $booking['service_title'] ?? 'Service no longer available';
       <?php endif; ?>
     </p>
     <?php if ($canChange): ?>
+      <?php $rescheduleAction = $bookingAction; include __DIR__ . '/booking-reschedule-form.php'; ?>
       <form method="POST" action="<?= e($bookingAction) ?>" class="booking-card__cancel"
             data-confirm="Cancel your booking for “<?= e($serviceTitle) ?>”?">
         <?= csrf_field() ?>
@@ -71,8 +72,4 @@ $serviceTitle = $booking['service_title'] ?? 'Service no longer available';
       </form>
     <?php endif; ?>
   </div>
-
-  <?php if ($canChange): ?>
-    <?php $rescheduleAction = $bookingAction; include __DIR__ . '/booking-reschedule-form.php'; ?>
-  <?php endif; ?>
 </article>

@@ -26,7 +26,7 @@ if (!isset($sortMap[$sort])) {
 $where  = [];
 $params = [];
 if ($q !== '') {
-    $where[]  = '(r.title LIKE ? OR r.description LIKE ? OR r.ingredients LIKE ?)';
+    $where[]  = "(r.title LIKE ? ESCAPE '!' OR r.description LIKE ? ESCAPE '!' OR r.ingredients LIKE ? ESCAPE '!')";
     $like      = '%' . like_escape($q) . '%';
     array_push($params, $like, $like, $like);
 }

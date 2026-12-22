@@ -44,12 +44,18 @@ if ($recipeId <= 0 || !db_one('SELECT id FROM recipes WHERE id = ?', [$recipeId]
 
 $userId = (int) current_user()['id'];
 
-if (db_one('SELECT 1 FROM recipe_likes WHERE user_id = ? AND recipe_id = ?', [$userId, $recipeId])) {
-    db_exec('DELETE FROM recipe_likes WHERE user_id = ? AND recipe_id = ?', [$userId, $recipeId]);
-    $liked = false;
-} else {
-    db_insert('INSERT INTO recipe_likes (user_id, recipe_id, created_at) VALUES (?, ?, NOW())', [$userId, $recipeId]);
-    $liked = true;
+// Race-safe toggle: try to remove the like first; if nothing was removed,
+// insert — and if a concurrent request already inserted it, treat it as liked.
+$liked = db_exec('DELETE FROM recipe_likes WHERE user_id = ? AND recipe_id = ?', [$userId, $recipeId]) === 0;
+if ($liked) {
+    try {
+        db_exec('INSERT INTO recipe_likes (user_id, recipe_id, created_at) VALUES (?, ?, NOW())', [$userId, $recipeId]);
+    } catch (mysqli_sql_exception $e) {
+        if ($e->getCode() !== 1062) {
+            throw $e;
+        }
+        // Lost the race — the like already exists, so the net state is "liked".
+    }
 }
 
 $likes = (int) db_val('SELECT COUNT(*) FROM recipe_likes WHERE recipe_id = ?', [$recipeId]);

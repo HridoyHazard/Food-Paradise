@@ -36,9 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect(url('services.php'));
         }
 
-        $date  = trim($_POST['booking_date'] ?? '');
-        $slot  = trim($_POST['time_slot'] ?? '');
-        $notes = trim($_POST['notes'] ?? '');
+        $date  = trim((string) ($_POST['booking_date'] ?? ''));
+        $slot  = trim((string) ($_POST['time_slot'] ?? ''));
+        $notes = trim((string) ($_POST['notes'] ?? ''));
 
         $dateObj = DateTime::createFromFormat('!Y-m-d', $date);
         if (!$dateObj || $dateObj->format('Y-m-d') !== $date || $dateObj < $today || $dateObj > $maxDate) {
@@ -54,22 +54,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect($backTo);
         }
 
-        $duplicate = db_val(
-            "SELECT id FROM service_bookings
-             WHERE service_id = ? AND user_id = ? AND booking_date = ? AND time_slot = ?
-               AND status IN ('pending', 'confirmed') LIMIT 1",
-            [$serviceId, $user['id'], $date, $slot]
-        );
-        if ($duplicate) {
-            flash_set('error', 'You already have a booking for this service in that time slot.');
-            redirect($backTo);
-        }
+        // Serialize concurrent booking requests for the same member (double-click
+        // proof): lock their users row for the duplicate check + insert.
+        db()->begin_transaction();
+        try {
+            db_one('SELECT id FROM users WHERE id = ? FOR UPDATE', [$user['id']]);
+            $duplicate = db_val(
+                "SELECT id FROM service_bookings
+                 WHERE service_id = ? AND user_id = ? AND booking_date = ? AND time_slot = ?
+                   AND status IN ('pending', 'confirmed') LIMIT 1",
+                [$serviceId, $user['id'], $date, $slot]
+            );
+            if ($duplicate) {
+                db()->commit();
+                flash_set('error', 'You already have a booking for this service in that time slot.');
+                redirect($backTo);
+            }
 
-        db_insert(
-            'INSERT INTO service_bookings (service_id, user_id, booking_date, time_slot, notes, status, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, "pending", NOW(), NOW())',
-            [$serviceId, $user['id'], $date, $slot, $notes]
-        );
+            db_insert(
+                'INSERT INTO service_bookings (service_id, user_id, booking_date, time_slot, notes, status, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, "pending", NOW(), NOW())',
+                [$serviceId, $user['id'], $date, $slot, $notes]
+            );
+            db()->commit();
+        } catch (Throwable $e) {
+            db()->rollback();
+            throw $e;
+        }
 
         flash_set('success', 'Booking request received for “' . $service['title'] . '” on '
             . $dateObj->format('D, M j, Y') . '. It stays pending until an administrator approves it.');
@@ -85,9 +96,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? reschedule_service_booking(
                 (int) ($_POST['booking_id'] ?? 0),
                 (int) $user['id'],
-                trim($_POST['booking_date'] ?? ''),
-                trim($_POST['time_slot'] ?? ''),
-                trim($_POST['notes'] ?? '')
+                trim((string) ($_POST['booking_date'] ?? '')),
+                trim((string) ($_POST['time_slot'] ?? '')),
+                trim((string) ($_POST['notes'] ?? ''))
             )
             : ['ok' => false, 'error' => 'Booking is not available until the database upgrade has been run.'];
         if ($result['ok']) {
@@ -120,78 +131,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 /* ----------------------------- Read data ----------------------------- */
 
+$q = trim((string) ($_GET['q'] ?? ''));
+
 $bookId = (int) ($_GET['book'] ?? 0);
 if ($bookId > 0 && !$user && $ready) {
     flash_set('error', 'Please sign in to book a service.');
     redirect(url('sign.php?next=' . urlencode(url('services.php?book=' . $bookId))));
 }
 
-$services = $ready
-    ? db_all('SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC')
-    : [];
-
 $bookingService = null;
 if ($bookId > 0 && $user && $ready) {
-    foreach ($services as $serviceRow) {
-        if ((int) $serviceRow['id'] === $bookId) {
-            $bookingService = $serviceRow;
-            break;
-        }
-    }
+    $bookingService = db_one('SELECT * FROM services WHERE id = ? AND is_active = 1', [$bookId]);
     if (!$bookingService) {
         flash_set('error', 'That service is no longer available for booking.');
         redirect(url('services.php'));
     }
 }
 
+$services = [];
+$serviceCount = 0;
+if ($ready) {
+    $serviceCount = (int) db_val('SELECT COUNT(*) FROM services WHERE is_active = 1');
+    if ($q !== '') {
+        $like = '%' . like_escape($q) . '%';
+        $services = db_all(
+            "SELECT * FROM services WHERE is_active = 1
+               AND (title LIKE ? ESCAPE '!' OR provider LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')
+             ORDER BY id ASC",
+            [$like, $like, $like]
+        );
+    } else {
+        $services = db_all('SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC');
+    }
+}
+
 $myBookings = ($user && $ready) ? user_service_bookings((int) $user['id']) : [];
 $counts     = booking_counts($myBookings);
-$serviceCount = count($services);
 
 $pageTitle = 'Services';
 $activeNav = 'services';
 require __DIR__ . '/includes/header.php';
 ?>
 
-<div class="page services-page">
+<div class="page">
   <div class="container">
 
     <!-- ============ Page intro ============ -->
-    <header class="page-hero services-hero">
-      <div class="page-hero__text">
-        <span class="eyebrow">What we offer</span>
-        <h1>Our Services</h1>
-        <p>From food photography to hands-on cooking courses — explore what we do and book a service that suits you.</p>
-        <div class="page-hero__actions">
-          <?php if ($user): ?>
-            <a class="btn btn--primary" href="#services-list"><i class="fa-solid fa-bell-concierge" aria-hidden="true"></i> Browse Services</a>
-            <a class="btn btn--ghost" href="#my-bookings"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> My Bookings (<?= $counts['total'] ?>)</a>
-          <?php else: ?>
-            <a class="btn btn--primary" href="<?= url('sign.php?next=' . urlencode(url('services.php'))) ?>"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Sign In to Book</a>
-            <a class="btn btn--ghost" href="<?= url('sign.php?mode=signup&next=' . urlencode(url('services.php'))) ?>">Create Account</a>
-          <?php endif; ?>
-        </div>
-      </div>
-
-      <aside class="steps-card" aria-labelledby="steps-title">
-        <span class="steps-card__badge"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Simple process</span>
-        <h2 id="steps-title">How booking works</h2>
-        <ol class="steps-list">
-          <li>
-            <span class="steps-list__num">1</span>
-            <div><strong>Choose a service</strong><span class="steps-list__text">Compare what's on offer, prices and providers.</span></div>
-          </li>
-          <li>
-            <span class="steps-list__num">2</span>
-            <div><strong>Pick a date &amp; time</strong><span class="steps-list__text">Send a request for the slot that suits you.</span></div>
-          </li>
-          <li>
-            <span class="steps-list__num">3</span>
-            <div><strong>Get approved</strong><span class="steps-list__text">An administrator confirms your booking.</span></div>
-          </li>
-        </ol>
-      </aside>
-    </header>
+    <div class="section-head">
+      <span class="eyebrow">What we offer</span>
+      <h2>Our Services</h2>
+      <p><?= $serviceCount ?> service<?= $serviceCount === 1 ? '' : 's' ?> available — search, compare and book the one that suits you.</p>
+    </div>
 
     <!-- ============ Booking panel ============ -->
     <?php if ($bookingService): ?>
@@ -266,68 +256,73 @@ require __DIR__ . '/includes/header.php';
       </section>
     <?php endif; ?>
 
-    <!-- ============ Services grid ============ -->
-    <section id="services-list" class="services-list" aria-labelledby="services-list-title">
-      <div class="section-bar">
-        <div>
-          <span class="eyebrow">Available now</span>
-          <h2 id="services-list-title">Choose a service</h2>
-        </div>
-        <span class="section-bar__count"><i class="fa-solid fa-bell-concierge" aria-hidden="true"></i> <?= $serviceCount ?> service<?= $serviceCount === 1 ? '' : 's' ?></span>
+    <!-- ============ Search toolbar ============ -->
+    <form class="toolbar" method="GET" action="<?= url('services.php') ?>" role="search">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search services or providers&hellip;" aria-label="Search services">
       </div>
-
-      <?php if ($services): ?>
-        <div class="services-grid">
-          <?php foreach ($services as $s): ?>
-            <?php $selected = $bookingService && (int) $bookingService['id'] === (int) $s['id']; ?>
-            <article class="service-tile<?= $selected ? ' is-selected' : '' ?>">
-              <div class="service-tile__media<?= trim((string) $s['image']) === '' ? ' service-tile__media--icon' : '' ?>">
-                <?php if (trim((string) $s['image']) !== ''): ?>
-                  <img src="<?= e(image_url($s['image'])) ?>" alt="<?= e($s['title']) ?>" loading="lazy" decoding="async">
-                <?php else: ?>
-                  <i class="fa-solid <?= e(service_icon($s['icon'])) ?>" aria-hidden="true"></i>
-                <?php endif; ?>
-                <?php if ($s['duration'] !== ''): ?>
-                  <span class="service-tile__badge"><i class="fa-regular fa-clock" aria-hidden="true"></i> <?= e($s['duration']) ?></span>
-                <?php endif; ?>
-              </div>
-              <div class="service-tile__body">
-                <h3><?= e($s['title']) ?></h3>
-                <?php if (trim((string) $s['description']) !== ''): ?>
-                  <p class="service-tile__desc"><?= e($s['description']) ?></p>
-                <?php endif; ?>
-                <ul class="service-tile__meta">
-                  <?php if ($s['provider'] !== ''): ?>
-                    <li><i class="fa-solid fa-building" aria-hidden="true"></i> <?= e($s['provider']) ?></li>
-                  <?php endif; ?>
-                  <?php if ($s['payment_method'] !== ''): ?>
-                    <li><i class="fa-regular fa-credit-card" aria-hidden="true"></i> <?= e($s['payment_method']) ?></li>
-                  <?php endif; ?>
-                </ul>
-                <div class="service-tile__footer">
-                  <span class="service-tile__price"><?= e(format_price($s['price'])) ?></span>
-                  <?php if ($user): ?>
-                    <a class="btn btn--primary btn--sm" href="<?= url('services.php?book=' . (int) $s['id']) ?>#booking">
-                      <i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> <?= $selected ? 'Booking…' : 'Book Now' ?>
-                    </a>
-                  <?php else: ?>
-                    <a class="btn btn--primary btn--sm" href="<?= url('sign.php?next=' . urlencode(url('services.php?book=' . (int) $s['id']))) ?>">
-                      <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Sign In to Book
-                    </a>
-                  <?php endif; ?>
-                </div>
-              </div>
-            </article>
-          <?php endforeach; ?>
-        </div>
-      <?php else: ?>
-        <div class="empty-state">
-          <span class="empty-state__icon" aria-hidden="true"><i class="fa-solid fa-bell-concierge"></i></span>
-          <h3>No services listed yet</h3>
-          <p>No services are listed right now. Please check back soon.</p>
-        </div>
+      <button type="submit" class="btn btn--primary">Apply</button>
+      <?php if ($q !== ''): ?>
+        <a class="btn btn--ghost" href="<?= url('services.php') ?>">Reset</a>
       <?php endif; ?>
-    </section>
+    </form>
+
+    <!-- ============ Services grid ============ -->
+    <?php if ($services): ?>
+      <div class="card-grid" id="services-list">
+        <?php foreach ($services as $s): ?>
+          <?php $selected = $bookingService && (int) $bookingService['id'] === (int) $s['id']; ?>
+          <article class="service-tile reveal<?= $selected ? ' is-selected' : '' ?>">
+            <div class="service-tile__media<?= trim((string) $s['image']) === '' ? ' service-tile__media--icon' : '' ?>">
+              <?php if (trim((string) $s['image']) !== ''): ?>
+                <img src="<?= e(image_url($s['image'])) ?>" alt="<?= e($s['title']) ?>" loading="lazy" decoding="async">
+              <?php else: ?>
+                <i class="fa-solid <?= e(service_icon($s['icon'])) ?>" aria-hidden="true"></i>
+              <?php endif; ?>
+              <?php if ($s['duration'] !== ''): ?>
+                <span class="service-tile__badge"><i class="fa-regular fa-clock" aria-hidden="true"></i> <?= e($s['duration']) ?></span>
+              <?php endif; ?>
+            </div>
+            <div class="service-tile__body">
+              <h3><?= e($s['title']) ?></h3>
+              <?php if (trim((string) $s['description']) !== ''): ?>
+                <p class="service-tile__desc"><?= e($s['description']) ?></p>
+              <?php endif; ?>
+              <ul class="service-tile__meta">
+                <?php if ($s['provider'] !== ''): ?>
+                  <li><i class="fa-solid fa-building" aria-hidden="true"></i> <?= e($s['provider']) ?></li>
+                <?php endif; ?>
+                <?php if ($s['payment_method'] !== ''): ?>
+                  <li><i class="fa-regular fa-credit-card" aria-hidden="true"></i> <?= e($s['payment_method']) ?></li>
+                <?php endif; ?>
+              </ul>
+              <div class="service-tile__footer">
+                <span class="service-tile__price"><?= e(format_price($s['price'])) ?></span>
+                <?php if ($user): ?>
+                  <a class="btn btn--primary btn--sm" href="<?= url('services.php?book=' . (int) $s['id']) ?>#booking">
+                    <i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> <?= $selected ? 'Booking…' : 'Book Now' ?>
+                  </a>
+                <?php else: ?>
+                  <a class="btn btn--primary btn--sm" href="<?= url('sign.php?next=' . urlencode(url('services.php?book=' . (int) $s['id']))) ?>">
+                    <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Sign In to Book
+                  </a>
+                <?php endif; ?>
+              </div>
+            </div>
+          </article>
+        <?php endforeach; ?>
+      </div>
+    <?php else: ?>
+      <div class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true"><i class="fa-solid fa-bell-concierge"></i></span>
+        <h3><?= $q !== '' ? 'No services match your search' : 'No services listed yet' ?></h3>
+        <p><?= $q !== '' ? 'Try a different search term or clear the search.' : 'No services are listed right now. Please check back soon.' ?></p>
+        <?php if ($q !== ''): ?>
+          <a class="btn btn--ghost" href="<?= url('services.php') ?>">Clear Search</a>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
 
     <!-- ============ Member bookings / guest call-to-action ============ -->
     <?php if ($user): ?>

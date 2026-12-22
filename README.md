@@ -81,8 +81,8 @@ Built with plain **PHP + MySQL** (no framework) on the front end with hand-craft
 - seeds recipes/gallery only if those tables are empty.
 
 ### Admin access
-- If your first registered user has a real password, `upgrade.php` **promotes that user** to administrator — sign in with your existing credentials.
-- Otherwise (fresh install, or the first user still has the public demo password `123`), it creates a dedicated **`admin`** account with a **random password shown once** on the upgrade page. Write it down and change it after signing in.
+- By default, `upgrade.php` creates a dedicated **`admin`** account with a **random password shown once** on the upgrade page. Write it down and change it after signing in.
+- To make an **existing** member an administrator instead, run the upgrade with that account named explicitly: `upgrade.php?promote=their_username` (or `php upgrade.php promote=their_username`). Promotion is never automatic — no account someone else may have logged into before you ran the upgrade (e.g. the public demo logins) can be promoted silently.
 - For safety, admin creation/promotion only runs from **localhost or the command line**, and once an admin exists, re-running `upgrade.php` requires being signed in as that admin. After that you can manage roles from **Admin → Users**.
 
 > ⚠️ Change the passwords of any account created before this overhaul — they used weak unsalted MD5 hashing. Signing in once upgrades the stored hash automatically, but the old passwords themselves should still be replaced.

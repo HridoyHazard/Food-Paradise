@@ -12,23 +12,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['id'] ?? 0);
 
     if ($do === 'read' && $id > 0) {
-        db_exec('UPDATE contact_messages SET is_read = 1 WHERE id = ?', [$id]);
+        if (db_one('SELECT id FROM contact_messages WHERE id = ?', [$id])) {
+            db_exec('UPDATE contact_messages SET is_read = 1 WHERE id = ?', [$id]);
+        } else {
+            flash_set('error', 'That message no longer exists.');
+        }
         redirect(url('admin/messages.php'));
     }
     if ($do === 'unread' && $id > 0) {
-        db_exec('UPDATE contact_messages SET is_read = 0 WHERE id = ?', [$id]);
+        if (db_one('SELECT id FROM contact_messages WHERE id = ?', [$id])) {
+            db_exec('UPDATE contact_messages SET is_read = 0 WHERE id = ?', [$id]);
+        } else {
+            flash_set('error', 'That message no longer exists.');
+        }
         redirect(url('admin/messages.php'));
     }
     if ($do === 'delete' && $id > 0) {
-        db_exec('DELETE FROM contact_messages WHERE id = ?', [$id]);
-        flash_set('success', 'Message deleted.');
+        if (db_one('SELECT id FROM contact_messages WHERE id = ?', [$id])) {
+            db_exec('DELETE FROM contact_messages WHERE id = ?', [$id]);
+            flash_set('success', 'Message deleted.');
+        } else {
+            flash_set('error', 'That message no longer exists.');
+        }
         redirect(url('admin/messages.php'));
     }
     redirect(url('admin/messages.php'));
 }
 
-$messages = db_all('SELECT * FROM contact_messages ORDER BY is_read ASC, created_at DESC');
-$unread   = (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0');
+$page          = max(1, (int) ($_GET['page'] ?? 1));
+$perPage       = 25;
+$offset        = ($page - 1) * $perPage;
+$totalMessages = (int) db_val('SELECT COUNT(*) FROM contact_messages');
+$messages      = db_all("SELECT * FROM contact_messages ORDER BY is_read ASC, created_at DESC LIMIT $perPage OFFSET $offset");
+$unread        = (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0');
 
 $pageTitle = 'Messages';
 $active = 'messages';
@@ -37,7 +53,7 @@ require __DIR__ . '/includes/header.php';
 
 <div class="panel">
   <div class="panel__head">
-    <h2>Inbox (<?= count($messages) ?><?= $unread ? ' &middot; ' . $unread . ' unread' : '' ?>)</h2>
+    <h2>Inbox (<?= $totalMessages ?><?= $unread ? ' &middot; ' . $unread . ' unread' : '' ?>)</h2>
   </div>
 
   <?php foreach ($messages as $m): ?>
@@ -68,6 +84,8 @@ require __DIR__ . '/includes/header.php';
   <?php if (!$messages): ?>
     <div class="empty-state"><i class="fa-solid fa-envelope-open"></i><p>No messages yet.</p></div>
   <?php endif; ?>
+
+  <?= paginate($totalMessages, $perPage, $page) ?>
 </div>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
