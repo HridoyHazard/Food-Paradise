@@ -1,7 +1,7 @@
 <?php
 /**
  * Member profile dashboard — view/update account details, change password,
- * review service bookings and cancel them.
+ * review service bookings, reschedule or cancel them.
  */
 require __DIR__ . '/includes/bootstrap.php';
 
@@ -80,32 +80,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 /* ----------------------------- Read data ----------------------------- */
 
-$myBookings = $ready ? db_all(
-    'SELECT b.*, s.title AS service_title, s.icon AS service_icon, s.image AS service_image,
-            s.provider AS service_provider, s.price AS service_price,
-            s.duration AS service_duration, s.payment_method AS service_payment
-     FROM service_bookings b
-     LEFT JOIN services s ON s.id = b.service_id
-     WHERE b.user_id = ?
-     ORDER BY b.created_at DESC',
-    [$user['id']]
-) : [];
-
+$myBookings = $ready ? user_service_bookings((int) $user['id']) : [];
+$counts     = booking_counts($myBookings);
 $likedCount = $ready
     ? (int) db_val('SELECT COUNT(*) FROM recipe_likes WHERE user_id = ?', [$user['id']])
     : 0;
-
-$activeBookings = 0;
-$completedBookings = 0;
-foreach ($myBookings as $b) {
-    if (in_array($b['status'], ['pending', 'confirmed'], true)) {
-        $activeBookings++;
-    } elseif ($b['status'] === 'completed') {
-        $completedBookings++;
-    }
-}
 $initial = mb_strtoupper(mb_substr($user['username'], 0, 1));
-$totalBookings = count($myBookings);
+$isAdmin = $user['role'] === 'admin';
+$memberSince = date('F Y', strtotime($user['created_at'] ?: 'now'));
 
 $pageTitle = 'My Profile';
 require __DIR__ . '/includes/header.php';
@@ -116,52 +98,73 @@ require __DIR__ . '/includes/header.php';
 
     <!-- ============ Profile header ============ -->
     <header class="profile-hero">
-      <div class="profile-hero__identity">
+      <div class="profile-hero__main">
         <div class="profile-avatar" aria-hidden="true"><?= e($initial) ?></div>
         <div class="profile-hero__text">
           <span class="eyebrow">My Profile</span>
           <h1><?= e($user['username']) ?></h1>
-          <p class="profile-hero__meta">
-            <span><i class="fa-regular fa-envelope"></i> <?= e($user['email']) ?></span>
-            <span class="status-badge status-badge--<?= $user['role'] === 'admin' ? 'completed' : 'confirmed' ?>">
-              <?= $user['role'] === 'admin' ? 'Administrator' : 'Member' ?>
+          <div class="profile-hero__meta">
+            <span class="meta-chip"><i class="fa-regular fa-envelope" aria-hidden="true"></i> <?= e($user['email']) ?></span>
+            <span class="meta-chip"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Member since <?= e($memberSince) ?></span>
+            <span class="status-badge status-badge--<?= $isAdmin ? 'completed' : 'confirmed' ?>">
+              <?= $isAdmin ? 'Administrator' : 'Member' ?>
             </span>
-            <span><i class="fa-regular fa-calendar"></i> Member since <?= e(date('F Y', strtotime($user['created_at'] ?: 'now'))) ?></span>
-          </p>
+          </div>
         </div>
       </div>
 
-      <div class="profile-hero__side">
-        <div class="profile-stats">
-          <div class="profile-stat"><b><?= $totalBookings ?></b><span>Bookings</span></div>
-          <div class="profile-stat"><b><?= $activeBookings ?></b><span>Active</span></div>
-          <div class="profile-stat"><b><?= $likedCount ?></b><span>Loved</span></div>
+      <div class="profile-hero__actions">
+        <a class="btn btn--primary btn--sm" href="<?= url('services.php') ?>"><i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> Book a Service</a>
+        <a class="btn btn--ghost btn--sm" href="<?= url('welcome.php') ?>"><i class="fa-solid fa-kitchen-set" aria-hidden="true"></i> My Kitchen</a>
+        <?php if ($isAdmin): ?>
+          <a class="btn btn--ghost btn--sm" href="<?= url('admin/index.php') ?>"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Admin</a>
+        <?php endif; ?>
+      </div>
+
+      <div class="profile-stats" role="list">
+        <div class="profile-stat" role="listitem">
+          <span class="profile-stat__icon"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i></span>
+          <div><b><?= $counts['total'] ?></b><span>Bookings</span></div>
         </div>
-        <div class="profile-hero__actions">
-          <a class="btn btn--primary btn--sm" href="<?= url('services.php') ?>"><i class="fa-regular fa-calendar-plus"></i> Book a Service</a>
-          <a class="btn btn--ghost btn--sm" href="<?= url('welcome.php') ?>"><i class="fa-solid fa-kitchen-set"></i> My Kitchen</a>
-          <?php if ($user['role'] === 'admin'): ?>
-            <a class="btn btn--ghost btn--sm" href="<?= url('admin/index.php') ?>"><i class="fa-solid fa-gauge-high"></i> Admin</a>
-          <?php endif; ?>
+        <div class="profile-stat" role="listitem">
+          <span class="profile-stat__icon profile-stat__icon--accent"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
+          <div><b><?= $counts['active'] ?></b><span>Active</span></div>
+        </div>
+        <div class="profile-stat" role="listitem">
+          <span class="profile-stat__icon profile-stat__icon--olive"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></span>
+          <div><b><?= $counts['completed'] ?></b><span>Completed</span></div>
+        </div>
+        <div class="profile-stat" role="listitem">
+          <span class="profile-stat__icon profile-stat__icon--rose"><i class="fa-solid fa-heart" aria-hidden="true"></i></span>
+          <div><b><?= $likedCount ?></b><span>Loved</span></div>
         </div>
       </div>
     </header>
+
+    <nav class="profile-nav" aria-label="Profile sections">
+      <a href="#bookings"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Bookings <span><?= $counts['total'] ?></span></a>
+      <a href="#details"><i class="fa-regular fa-user" aria-hidden="true"></i> Account details</a>
+      <a href="#password"><i class="fa-solid fa-lock" aria-hidden="true"></i> Password</a>
+    </nav>
 
     <div class="profile-grid">
 
       <!-- ============ Service bookings ============ -->
       <div class="profile-col profile-col--main">
-        <section class="profile-panel" id="bookings">
+        <section class="profile-panel" id="bookings" aria-labelledby="bookings-title">
           <div class="profile-panel__head">
-            <div>
-              <span class="eyebrow">Services</span>
-              <h2>My Service Bookings</h2>
-              <p class="profile-panel__sub">
-                <?= $totalBookings ?> booking<?= $totalBookings === 1 ? '' : 's' ?> &middot;
-                <?= $activeBookings ?> active &middot; <?= $completedBookings ?> completed
-              </p>
+            <div class="panel-heading">
+              <span class="panel-icon" aria-hidden="true"><i class="fa-regular fa-calendar-check"></i></span>
+              <div>
+                <span class="eyebrow">Services</span>
+                <h2 id="bookings-title">My Service Bookings</h2>
+                <p class="profile-panel__sub">
+                  <?= $counts['total'] ?> booking<?= $counts['total'] === 1 ? '' : 's' ?> &middot;
+                  <?= $counts['active'] ?> active &middot; <?= $counts['completed'] ?> completed
+                </p>
+              </div>
             </div>
-            <a class="btn btn--ghost btn--sm" href="<?= url('services.php') ?>"><i class="fa-solid fa-plus"></i> New Booking</a>
+            <a class="btn btn--ghost btn--sm" href="<?= url('services.php') ?>"><i class="fa-solid fa-plus" aria-hidden="true"></i> New Booking</a>
           </div>
 
           <?php if ($myBookings): ?>
@@ -172,8 +175,9 @@ require __DIR__ . '/includes/header.php';
             </div>
           <?php else: ?>
             <div class="empty-state">
-              <i class="fa-regular fa-calendar"></i>
-              <p>You haven't booked any services yet.</p>
+              <span class="empty-state__icon" aria-hidden="true"><i class="fa-regular fa-calendar"></i></span>
+              <h3>No bookings yet</h3>
+              <p>You haven't booked any services yet. Explore what we offer and reserve a date that works for you.</p>
               <a class="btn btn--primary" href="<?= url('services.php') ?>">Explore Services</a>
             </div>
           <?php endif; ?>
@@ -183,35 +187,45 @@ require __DIR__ . '/includes/header.php';
       <!-- ============ Account settings ============ -->
       <div class="profile-col profile-col--side">
 
-        <section class="profile-panel profile-panel--settings" id="details">
+        <section class="profile-panel" id="details" aria-labelledby="details-title">
           <div class="profile-panel__head">
-            <h2>Profile Details</h2>
+            <div class="panel-heading">
+              <span class="panel-icon" aria-hidden="true"><i class="fa-regular fa-user"></i></span>
+              <div>
+                <h2 id="details-title">Profile Details</h2>
+                <p class="profile-panel__sub">The name and email address linked to your account.</p>
+              </div>
+            </div>
           </div>
-          <p class="profile-panel__sub" style="margin-bottom:1.1rem;">Update the name and email address linked to your account.</p>
-          <form method="POST" action="<?= url('profile.php') ?>" novalidate>
+          <form method="POST" action="<?= url('profile.php') ?>" class="profile-form">
             <?= csrf_field() ?>
             <input type="hidden" name="do" value="update_info">
             <div class="form-group">
               <label for="p-username">Username</label>
               <input type="text" id="p-username" name="username" required minlength="3" maxlength="50"
-                     value="<?= e($user['username']) ?>" autocomplete="username">
-              <p class="form-hint">3–50 characters, visible to other foodies.</p>
+                     value="<?= e($user['username']) ?>" autocomplete="username" aria-describedby="p-username-hint">
+              <p class="form-hint" id="p-username-hint">3–50 characters, visible to other foodies.</p>
             </div>
             <div class="form-group">
               <label for="p-email">Email address</label>
               <input type="email" id="p-email" name="email" required maxlength="200"
                      value="<?= e($user['email']) ?>" autocomplete="email">
             </div>
-            <button type="submit" class="btn btn--primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+            <button type="submit" class="btn btn--primary btn--block"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save Changes</button>
           </form>
         </section>
 
-        <section class="profile-panel profile-panel--settings" id="password">
+        <section class="profile-panel" id="password" aria-labelledby="password-title">
           <div class="profile-panel__head">
-            <h2>Change Password</h2>
+            <div class="panel-heading">
+              <span class="panel-icon" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>
+              <div>
+                <h2 id="password-title">Change Password</h2>
+                <p class="profile-panel__sub">Choose a strong password of at least 8 characters.</p>
+              </div>
+            </div>
           </div>
-          <p class="profile-panel__sub" style="margin-bottom:1.1rem;">Choose a strong password of at least 8 characters.</p>
-          <form method="POST" action="<?= url('profile.php') ?>" novalidate>
+          <form method="POST" action="<?= url('profile.php') ?>" class="profile-form">
             <?= csrf_field() ?>
             <input type="hidden" name="do" value="change_password">
             <div class="form-group">
@@ -220,13 +234,14 @@ require __DIR__ . '/includes/header.php';
             </div>
             <div class="form-group">
               <label for="p-new">New password</label>
-              <input type="password" id="p-new" name="new_password" required minlength="8" autocomplete="new-password">
+              <input type="password" id="p-new" name="new_password" required minlength="8" autocomplete="new-password" aria-describedby="p-new-hint">
+              <p class="form-hint" id="p-new-hint">Use at least 8 characters.</p>
             </div>
             <div class="form-group">
               <label for="p-confirm">Confirm new password</label>
               <input type="password" id="p-confirm" name="confirm_password" required minlength="8" autocomplete="new-password">
             </div>
-            <button type="submit" class="btn btn--primary"><i class="fa-solid fa-lock"></i> Update Password</button>
+            <button type="submit" class="btn btn--primary btn--block"><i class="fa-solid fa-key" aria-hidden="true"></i> Update Password</button>
           </form>
         </section>
 

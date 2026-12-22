@@ -110,15 +110,45 @@ function content_tables_ready(): bool
         return $ready;
     }
     try {
-        db_val('SELECT 1 FROM recipes LIMIT 1');
-        db_val('SELECT 1 FROM gallery_items LIMIT 1');
-        db_val('SELECT 1 FROM contact_messages LIMIT 1');
-        db_val('SELECT 1 FROM services LIMIT 1');
-        db_val('SELECT 1 FROM service_bookings LIMIT 1');
-        return $ready = true;
+        $found = (int) db_val(
+            "SELECT COUNT(*) FROM information_schema.tables
+             WHERE table_schema = DATABASE()
+               AND table_name IN ('recipes', 'recipe_likes', 'gallery_items',
+                                  'contact_messages', 'services', 'service_bookings')"
+        );
+        return $ready = ($found === 6);
     } catch (Throwable $e) {
         return $ready = false;
     }
+}
+
+/** A member's service bookings, joined with service details, newest first. */
+function user_service_bookings(int $userId): array
+{
+    return db_all(
+        'SELECT b.*, s.title AS service_title, s.icon AS service_icon, s.image AS service_image,
+                s.provider AS service_provider, s.price AS service_price,
+                s.duration AS service_duration, s.payment_method AS service_payment
+         FROM service_bookings b
+         LEFT JOIN services s ON s.id = b.service_id
+         WHERE b.user_id = ?
+         ORDER BY b.created_at DESC',
+        [$userId]
+    );
+}
+
+/** Count total / active / completed bookings from a booking list. */
+function booking_counts(array $bookings): array
+{
+    $counts = ['total' => count($bookings), 'active' => 0, 'completed' => 0];
+    foreach ($bookings as $booking) {
+        if (in_array($booking['status'], ['pending', 'confirmed'], true)) {
+            $counts['active']++;
+        } elseif ($booking['status'] === 'completed') {
+            $counts['completed']++;
+        }
+    }
+    return $counts;
 }
 
 /**

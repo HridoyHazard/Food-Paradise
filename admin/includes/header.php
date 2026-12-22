@@ -5,6 +5,15 @@
 $pageTitle = $pageTitle ?? 'Dashboard';
 $active    = $active ?? '';
 $adminUser = require_admin();
+
+$adminBadges = content_tables_ready()
+    ? db_one(
+        "SELECT (SELECT COUNT(*) FROM service_bookings WHERE status = 'pending') AS pending,
+                (SELECT COUNT(*) FROM contact_messages WHERE is_read = 0) AS unread"
+    )
+    : null;
+$pendingBookings = (int) ($adminBadges['pending'] ?? 0);
+$unread          = (int) ($adminBadges['unread'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -29,7 +38,7 @@ $adminUser = require_admin();
       <i class="fa-solid fa-xmark"></i>
     </button>
     <a href="<?= url('admin/index.php') ?>" class="brand">
-      <img src="<?= url('img/logo-mark.png') ?>" alt="" class="brand__logo">
+      <img src="<?= url('img/logo-mark.png') ?>" alt="" class="brand__logo" width="120" height="54">
       <span class="brand__name">Food<em>Paradise</em></span>
     </a>
     <p class="admin-sidebar__role"><i class="fa-solid fa-shield-halved"></i> Administrator</p>
@@ -40,11 +49,9 @@ $adminUser = require_admin();
       <a href="<?= url('admin/gallery.php') ?>"  class="<?= $active === 'gallery'  ? 'is-active' : '' ?>"><i class="fa-solid fa-camera"></i> Gallery</a>
       <a href="<?= url('admin/services.php') ?>" class="<?= $active === 'services' ? 'is-active' : '' ?>"><i class="fa-solid fa-bell-concierge"></i> Services</a>
       <a href="<?= url('admin/bookings.php') ?>" class="<?= $active === 'bookings' ? 'is-active' : '' ?>"><i class="fa-regular fa-calendar-check"></i> Bookings
-        <?php $pendingBookings = content_tables_ready() ? (int) db_val("SELECT COUNT(*) FROM service_bookings WHERE status = 'pending'") : 0; ?>
         <?php if ($pendingBookings): ?><span class="admin-nav__badge"><?= $pendingBookings > 99 ? '99+' : $pendingBookings ?></span><?php endif; ?>
       </a>
       <a href="<?= url('admin/messages.php') ?>" class="<?= $active === 'messages' ? 'is-active' : '' ?>"><i class="fa-solid fa-envelope"></i> Messages
-        <?php $unread = content_tables_ready() ? (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0') : 0; ?>
         <?php if ($unread): ?><span class="admin-nav__badge"><?= $unread > 99 ? '99+' : $unread ?></span><?php endif; ?>
       </a>
       <a href="<?= url('admin/users.php') ?>"    class="<?= $active === 'users'    ? 'is-active' : '' ?>"><i class="fa-solid fa-users"></i> Users</a>

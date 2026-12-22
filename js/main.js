@@ -2,19 +2,30 @@
 (function () {
   'use strict';
 
-  /* ---------- Sticky header shadow + back-to-top ---------- */
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Sticky header shadow + back-to-top (rAF throttled) ---------- */
   var header = document.getElementById('siteHeader');
   var toTop = document.getElementById('toTop');
-  function onScroll() {
+  var scrollTicking = false;
+  function updateScrollUI() {
     var y = window.scrollY || 0;
     if (header) header.classList.toggle('is-scrolled', y > 10);
     if (toTop) toTop.classList.toggle('is-visible', y > 500);
   }
+  function onScroll() {
+    if (scrollTicking) return;
+    scrollTicking = true;
+    window.requestAnimationFrame(function () {
+      scrollTicking = false;
+      updateScrollUI();
+    });
+  }
   window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
+  updateScrollUI();
   if (toTop) {
     toTop.addEventListener('click', function () {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
     });
   }
 
@@ -22,17 +33,57 @@
   var navToggle = document.getElementById('navToggle');
   var nav = document.getElementById('siteNav');
   if (navToggle && nav) {
-    navToggle.addEventListener('click', function () {
-      var open = nav.classList.toggle('is-open');
+    var setNavOpen = function (open) {
+      nav.classList.toggle('is-open', open);
       navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    navToggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setNavOpen(!nav.classList.contains('is-open'));
     });
     nav.addEventListener('click', function (e) {
-      if (e.target.tagName === 'A') {
-        nav.classList.remove('is-open');
-        navToggle.setAttribute('aria-expanded', 'false');
+      if (e.target.closest('a')) setNavOpen(false);
+    });
+    document.addEventListener('click', function (e) {
+      if (nav.classList.contains('is-open') && !nav.contains(e.target) && !navToggle.contains(e.target)) {
+        setNavOpen(false);
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && nav.classList.contains('is-open')) {
+        setNavOpen(false);
+        navToggle.focus();
       }
     });
   }
+
+  /* ---------- User account dropdown ---------- */
+  document.querySelectorAll('.dropdown').forEach(function (dd) {
+    var toggle = dd.querySelector('.dropdown__toggle');
+    var menu = dd.querySelector('.dropdown__menu');
+    if (!toggle || !menu) return;
+    var setOpen = function (open) {
+      dd.classList.toggle('is-open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    toggle.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(!dd.classList.contains('is-open'));
+    });
+    document.addEventListener('click', function (e) {
+      if (!dd.contains(e.target)) setOpen(false);
+    });
+    dd.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    dd.addEventListener('focusout', function (e) {
+      if (!dd.contains(e.relatedTarget)) setOpen(false);
+    });
+  });
 
   /* ---------- Dismissible alerts ---------- */
   document.addEventListener('click', function (e) {
@@ -55,9 +106,34 @@
     }, 6000);
   });
 
+  /* ---------- Hero video: load only on larger screens without reduced motion ---------- */
+  var heroVideo = document.querySelector('.hero__video[data-src]');
+  if (heroVideo) {
+    var conn = navigator.connection || {};
+    var slowConnection = /(^|-)2g$|3g/.test(conn.effectiveType || '');
+    var allowVideo = !reduceMotion && !conn.saveData && !slowConnection && window.innerWidth >= 768;
+    if (allowVideo) {
+      var loadVideo = function () {
+        if (!heroVideo.getAttribute('src')) {
+          heroVideo.setAttribute('src', heroVideo.getAttribute('data-src'));
+          heroVideo.load();
+          var playPromise = heroVideo.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(function () { /* autoplay blocked — poster remains */ });
+          }
+        }
+      };
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(loadVideo, { timeout: 1500 });
+      } else {
+        setTimeout(loadVideo, 300);
+      }
+    }
+  }
+
   /* ---------- Reveal on scroll (replaces AOS dependency) ---------- */
   var revealEls = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && revealEls.length) {
+  if ('IntersectionObserver' in window && revealEls.length && !reduceMotion) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (entry.isIntersecting) {
@@ -72,13 +148,17 @@
   }
 
   /* ---------- Gallery lightbox ---------- */
+  var lightboxOpener = null;
   document.addEventListener('click', function (e) {
     var opener = e.target.closest('.gallery-item');
     if (opener) {
       e.preventDefault();
       var img = opener.querySelector('img');
       var tag = opener.querySelector('.gallery-item__tag');
-      if (img) openLightbox(img.getAttribute('src'), img.getAttribute('alt') || (tag ? tag.textContent : ''));
+      if (img) {
+        lightboxOpener = opener;
+        openLightbox(img.getAttribute('src'), img.getAttribute('alt') || (tag ? tag.textContent : ''));
+      }
     }
     if (e.target.closest('.lightbox__close')) {
       closeLightbox();
@@ -119,17 +199,22 @@
     if (lb) lb.remove();
     document.body.style.overflow = '';
     document.removeEventListener('keydown', escClose);
+    if (lightboxOpener && typeof lightboxOpener.focus === 'function') {
+      lightboxOpener.focus();
+    }
+    lightboxOpener = null;
   }
 
   /* ---------- Recipe like button (AJAX toggle) ---------- */
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('.like-btn');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     e.preventDefault();
 
     var recipeId = btn.getAttribute('data-recipe');
     var body = new URLSearchParams();
     body.append('recipe_id', recipeId);
+    btn.disabled = true;
 
     fetch(FP_BASE_URL + '/like.php', {
       method: 'POST',
@@ -146,11 +231,27 @@
           if (icon) icon.className = data.liked ? 'fas fa-heart' : 'far fa-heart';
           var count = btn.querySelector('.like-btn__count');
           if (count) count.textContent = data.likes > 0 ? data.likes.toLocaleString() : '';
+          var label = btn.querySelector('.like-btn__label');
+          if (label) label.textContent = data.liked ? 'Loved' : 'Love this';
         } else if (data.login) {
-          window.location.href = FP_BASE_URL + '/sign.php';
+          window.location.href = FP_BASE_URL + '/sign.php?next=' +
+            encodeURIComponent(window.location.pathname + window.location.search);
         }
       })
-      .catch(function () { /* silent — user can retry */ });
+      .catch(function () { /* silent — user can retry */ })
+      .finally(function () { btn.disabled = false; });
+  });
+
+  /* ---------- Password confirmation validation ---------- */
+  document.querySelectorAll('form').forEach(function (form) {
+    var np = form.querySelector('input[name="new_password"]');
+    var cp = form.querySelector('input[name="confirm_password"]');
+    if (!np || !cp) return;
+    var check = function () {
+      cp.setCustomValidity(cp.value && np.value !== cp.value ? 'The new password and its confirmation do not match.' : '');
+    };
+    np.addEventListener('input', check);
+    cp.addEventListener('input', check);
   });
 
   /* ---------- Delete / cancel confirmations ---------- */
@@ -158,22 +259,6 @@
     form.addEventListener('submit', function (e) {
       if (!window.confirm(form.getAttribute('data-confirm'))) {
         e.preventDefault();
-      }
-    });
-  });
-
-  /* ---------- Dropdown: tap support on touch devices ---------- */
-  document.querySelectorAll('.dropdown__toggle').forEach(function (toggle) {
-    toggle.addEventListener('click', function (e) {
-      var dd = e.target.closest('.dropdown');
-      if (!dd) return;
-      var menu = dd.querySelector('.dropdown__menu');
-      if (menu && getComputedStyle(menu).visibility === 'hidden') {
-        e.preventDefault();
-        menu.style.visibility = 'visible';
-        menu.style.opacity = '1';
-        menu.style.transform = 'none';
-        setTimeout(function () { menu.style.cssText = ''; }, 2500);
       }
     });
   });

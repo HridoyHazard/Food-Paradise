@@ -47,7 +47,8 @@ function require_login(): array
     $user = current_user();
     if (!$user) {
         flash_set('error', 'Please sign in to continue.');
-        redirect(url('sign.php'));
+        $next = $_SERVER['REQUEST_URI'] ?? '';
+        redirect(url('sign.php' . ($next ? '?next=' . urlencode($next) : '')));
     }
     return $user;
 }
@@ -58,7 +59,8 @@ function require_admin(): array
     $user = current_user();
     if (!$user) {
         flash_set('error', 'Please sign in as an administrator to continue.');
-        redirect(url('sign.php'));
+        $next = $_SERVER['REQUEST_URI'] ?? '';
+        redirect(url('sign.php' . ($next ? '?next=' . urlencode($next) : '')));
     }
     if ($user['role'] !== 'admin') {
         flash_set('error', 'You do not have permission to access the admin area.');

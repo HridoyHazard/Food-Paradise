@@ -245,8 +245,8 @@ require __DIR__ . '/includes/header.php';
       <h2>All Services (<?= count($services) ?>)</h2>
       <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
         <form method="GET" class="search-box" style="flex:0 1 240px;" role="search">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search services…">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search services…" aria-label="Search services">
         </form>
         <a class="btn btn--primary btn--sm" href="<?= url('admin/services.php?action=new') ?>"><i class="fa-solid fa-plus"></i> New Service</a>
         <a class="btn btn--ghost btn--sm" href="<?= url('admin/bookings.php') ?>"><i class="fa-regular fa-calendar-check"></i> Bookings</a>
@@ -271,7 +271,11 @@ require __DIR__ . '/includes/header.php';
               <?php endif; ?>
             </td>
             <td>
-              <a href="<?= url('services.php?book=' . (int) $s['id']) ?>" target="_blank"><?= e($s['title']) ?></a>
+              <?php if ((int) $s['is_active'] === 1): ?>
+                <a href="<?= url('services.php?book=' . (int) $s['id']) ?>" target="_blank" rel="noopener"><?= e($s['title']) ?></a>
+              <?php else: ?>
+                <?= e($s['title']) ?>
+              <?php endif; ?>
               <?php if ($s['duration'] !== ''): ?><br><span class="muted" style="font-size:.8rem;"><?= e($s['duration']) ?></span><?php endif; ?>
             </td>
             <td><?= $s['provider'] !== '' ? e($s['provider']) : '<span class="muted">—</span>' ?></td>

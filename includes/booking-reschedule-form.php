@@ -9,8 +9,8 @@ $rsId    = 'rs-' . (int) $booking['id'];
 ?>
 <details class="reschedule-box">
   <summary>
-    <i class="fa-regular fa-calendar"></i> Change date / time
-    <i class="fa-solid fa-chevron-down reschedule-box__chevron"></i>
+    <i class="fa-regular fa-calendar" aria-hidden="true"></i> Change date / time
+    <i class="fa-solid fa-chevron-down reschedule-box__chevron" aria-hidden="true"></i>
   </summary>
   <form method="POST" action="<?= e($rescheduleAction) ?>" class="reschedule-form">
     <?= csrf_field() ?>
@@ -36,10 +36,10 @@ $rsId    = 'rs-' . (int) $booking['id'];
       <label for="<?= e($rsId) ?>-notes">Notes</label>
       <textarea id="<?= e($rsId) ?>-notes" name="notes" maxlength="1000" rows="2"><?= e($booking['notes'] ?? '') ?></textarea>
     </div>
-    <p class="form-hint" style="margin-bottom:.9rem;">
-      <i class="fa-solid fa-circle-info"></i>
+    <p class="form-hint reschedule-form__hint">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
       After you submit the new date, this booking goes back to <strong>Pending</strong> until an administrator approves it.
     </p>
-    <button type="submit" class="btn btn--primary btn--sm"><i class="fa-regular fa-paper-plane"></i> Submit for Approval</button>
+    <button type="submit" class="btn btn--primary btn--sm"><i class="fa-regular fa-paper-plane" aria-hidden="true"></i> Submit for Approval</button>
   </form>
 </details>

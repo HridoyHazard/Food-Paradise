@@ -154,12 +154,13 @@ require __DIR__ . '/includes/header.php';
           <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.5rem .2rem 0;">
             <small class="muted"><?= e($item['title']) ?></small>
             <span style="display:flex;gap:.4rem;">
-              <a class="btn btn--ghost btn--sm" href="<?= url('admin/gallery.php?action=edit&id=' . (int) $item['id']) ?>"><i class="fa-solid fa-pen"></i></a>
+              <a class="btn btn--ghost btn--sm" href="<?= url('admin/gallery.php?action=edit&id=' . (int) $item['id']) ?>"
+                 aria-label="Edit <?= e($item['title']) ?>" title="Edit"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
               <form method="POST" data-confirm="Delete “<?= e($item['title']) ?>” from the gallery?" style="display:inline;">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
-                <button type="submit" class="btn btn--danger btn--sm"><i class="fa-solid fa-trash"></i></button>
+                <button type="submit" class="btn btn--danger btn--sm" aria-label="Delete <?= e($item['title']) ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
               </form>
             </span>
           </div>

@@ -46,6 +46,8 @@ $total = 0;
 $recipes = [];
 if (content_tables_ready()) {
     $total = (int) db_val("SELECT COUNT(*) FROM recipes r $whereSql", $params);
+    $pages = max(1, (int) ceil($total / $perPage));
+    $page = min($page, $pages);
     $offset = ($page - 1) * $perPage;
     $recipes = db_all(
         "SELECT r.*, $likesSelect FROM recipes r $whereSql ORDER BY {$sortMap[$sort]} LIMIT $perPage OFFSET $offset",
@@ -53,7 +55,16 @@ if (content_tables_ready()) {
     );
 }
 
+$filterQs = [];
+if ($q !== '') {
+    $filterQs['q'] = $q;
+}
+if ($sort !== 'newest') {
+    $filterQs['sort'] = $sort;
+}
+
 $pageTitle = 'Recipes';
+$activeNav = 'recipes';
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -87,11 +98,13 @@ require __DIR__ . '/includes/header.php';
     </form>
 
     <!-- Category pills -->
-    <div class="pill-row" style="margin-bottom:2.4rem;justify-content:flex-start;">
-      <a class="pill<?= $category === '' ? ' is-active' : '' ?>" href="<?= url('recipes.php' . ($q !== '' ? '?q=' . urlencode($q) : '')) ?>">All</a>
+    <div class="pill-row pill-row--start">
+      <a class="pill<?= $category === '' ? ' is-active' : '' ?>"<?= $category === '' ? ' aria-current="true"' : '' ?>
+         href="<?= e(url('recipes.php' . ($filterQs ? '?' . http_build_query($filterQs) : ''))) ?>">All</a>
       <?php foreach (CATEGORIES as $cat): ?>
-        <a class="pill<?= $category === $cat ? ' is-active' : '' ?>"
-           href="<?= url('recipes.php?' . http_build_query(['q' => $q, 'category' => $cat])) ?>"><?= e($cat) ?></a>
+        <?php $pillQs = $filterQs; $pillQs['category'] = $cat; ?>
+        <a class="pill<?= $category === $cat ? ' is-active' : '' ?>"<?= $category === $cat ? ' aria-current="true"' : '' ?>
+           href="<?= e(url('recipes.php?' . http_build_query($pillQs))) ?>"><?= e($cat) ?></a>
       <?php endforeach; ?>
     </div>
 

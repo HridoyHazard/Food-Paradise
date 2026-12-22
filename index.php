@@ -17,24 +17,25 @@ if ($featured && $user = current_user()) {
     ));
 }
 
-$stats = $ready ? [
-    'recipes'    => (int) db_val('SELECT COUNT(*) FROM recipes'),
+$statRow = $ready ? db_one(
+    'SELECT (SELECT COUNT(*) FROM recipes) AS recipes, (SELECT COUNT(*) FROM users) AS foodies'
+) : null;
+$stats = [
+    'recipes'    => (int) ($statRow['recipes'] ?? 0),
     'categories' => count(CATEGORIES),
-    'foodies'    => (int) db_val('SELECT COUNT(*) FROM users'),
-] : [
-    'recipes'    => 0,
-    'categories' => count(CATEGORIES),
-    'foodies'    => 0,
+    'foodies'    => (int) ($statRow['foodies'] ?? 0),
 ];
 
 $pageTitle = 'Home';
+$activeNav = 'home';
 require __DIR__ . '/includes/header.php';
 ?>
 
 <!-- ============ Hero ============ -->
 <section class="hero" id="home">
-  <video class="hero__video" src="<?= url('img/v1.mp4') ?>" type="video/mp4" autoplay loop muted playsinline
-         poster="<?= url('img/p2.jpg') ?>"></video>
+  <video class="hero__video" muted loop playsinline preload="none"
+         poster="<?= url('img/p2.jpg') ?>" data-src="<?= url('img/v1.mp4') ?>"
+         aria-hidden="true" tabindex="-1"></video>
   <div class="hero__content">
     <span class="eyebrow">Cook &middot; Taste &middot; Share</span>
     <h1 class="hero__title">Welcome to Food Paradise</h1>
@@ -66,15 +67,15 @@ require __DIR__ . '/includes/header.php';
         <?php $liked = in_array((int) $recipe['id'], $myLikes, true); include __DIR__ . '/includes/recipe-card.php'; ?>
       <?php endforeach; ?>
       <?php if (!$featured): ?>
-        <div class="empty-state" style="grid-column: 1/-1;">
+        <div class="empty-state grid-full">
           <i class="fa-solid fa-utensils"></i>
           <p>No recipes yet. An administrator can add them from the dashboard.</p>
         </div>
       <?php endif; ?>
     </div>
 
-    <div style="text-align:center;margin-top:2.8rem;" class="reveal">
-      <a class="btn btn--ghost" href="<?= url('recipes.php') ?>">View All Recipes <i class="fa-solid fa-arrow-right"></i></a>
+    <div class="section-cta reveal">
+      <a class="btn btn--ghost" href="<?= url('recipes.php') ?>">View All Recipes <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </div>
   </div>
 </section>
@@ -99,7 +100,8 @@ require __DIR__ . '/includes/header.php';
   <div class="container">
     <div class="split">
       <div class="split__image reveal">
-        <img src="<?= url('img/mmmmm.png') ?>" alt="The Food Paradise team enjoying a meal">
+        <img src="<?= url('img/mmmmm.jpg') ?>" alt="The Food Paradise team enjoying a meal"
+             width="712" height="670" loading="lazy" decoding="async">
       </div>
       <div class="reveal">
         <span class="eyebrow">Our story</span>
@@ -149,8 +151,8 @@ require __DIR__ . '/includes/header.php';
         <p>The best support for our valued users — help and answers to your questions, any time of day.</p>
       </div>
     </div>
-    <div style="text-align:center;margin-top:2.8rem;" class="reveal">
-      <a class="btn btn--primary" href="<?= url('services.php') ?>">Explore &amp; Book Services <i class="fa-solid fa-arrow-right"></i></a>
+    <div class="section-cta reveal">
+      <a class="btn btn--primary" href="<?= url('services.php') ?>">Explore &amp; Book Services <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </div>
   </div>
 </section>

@@ -91,8 +91,8 @@ require __DIR__ . '/includes/header.php';
     <h2>Bookings (<?= count($bookings) ?>)</h2>
     <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
       <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search customer, service, notes…">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search customer, service, notes…" aria-label="Search bookings">
         <?php if ($status !== 'all'): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif; ?>
       </form>
       <a class="btn btn--ghost btn--sm" href="<?= url('admin/services.php') ?>"><i class="fa-solid fa-bell-concierge"></i> Manage Services</a>
@@ -175,7 +175,7 @@ require __DIR__ . '/includes/header.php';
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                <button type="submit" class="btn btn--danger btn--sm"><i class="fa-solid fa-trash"></i></button>
+                <button type="submit" class="btn btn--danger btn--sm" aria-label="Delete booking #<?= (int) $b['id'] ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
               </form>
             </div>
           </td>

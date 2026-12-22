@@ -227,8 +227,8 @@ require __DIR__ . '/includes/header.php';
       <h2>All Recipes (<?= count($recipes) ?>)</h2>
       <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
         <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search recipes…">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search recipes…" aria-label="Search recipes">
         </form>
         <a class="btn btn--primary btn--sm" href="<?= url('admin/recipes.php?action=new') ?>"><i class="fa-solid fa-plus"></i> New Recipe</a>
       </div>
@@ -243,7 +243,7 @@ require __DIR__ . '/includes/header.php';
           <?php foreach ($recipes as $r): ?>
           <tr>
             <td><img class="thumb" src="<?= e(image_url($r['image'])) ?>" alt=""></td>
-            <td><a href="<?= url('recipe.php?id=' . (int) $r['id']) ?>" target="_blank"><?= e($r['title']) ?></a></td>
+            <td><a href="<?= url('recipe.php?id=' . (int) $r['id']) ?>" target="_blank" rel="noopener"><?= e($r['title']) ?></a></td>
             <td><?= e($r['category']) ?></td>
             <td><?= number_format((int) $r['views']) ?></td>
             <td><?= number_format((int) $r['likes']) ?></td>

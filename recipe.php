@@ -39,7 +39,18 @@ $related = db_all(
     [$recipe['category'], $id]
 );
 
+$likedRelated = [];
+if ($related && $user) {
+    $placeholders = implode(',', array_fill(0, count($related), '?'));
+    $likeRows = db_all(
+        "SELECT recipe_id FROM recipe_likes WHERE user_id = ? AND recipe_id IN ($placeholders)",
+        array_merge([$user['id']], array_column($related, 'id'))
+    );
+    $likedRelated = array_flip(array_map('intval', array_column($likeRows, 'recipe_id')));
+}
+
 $pageTitle = $recipe['title'];
+$activeNav = 'recipes';
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -55,11 +66,11 @@ require __DIR__ . '/includes/header.php';
 
     <div class="recipe-hero">
       <div class="recipe-hero__image reveal">
-        <img src="<?= e(image_url($recipe['image'])) ?>" alt="<?= e($recipe['title']) ?>">
+        <img src="<?= e(image_url($recipe['image'])) ?>" alt="<?= e($recipe['title']) ?>" fetchpriority="high" decoding="async">
       </div>
       <div class="reveal">
         <span class="eyebrow"><?= e($recipe['category']) ?></span>
-        <h1 style="font-size:clamp(2rem,4vw,3rem);"><?= e($recipe['title']) ?></h1>
+        <h1 class="recipe-hero__title"><?= e($recipe['title']) ?></h1>
         <p class="muted"><?= e($recipe['description']) ?></p>
 
         <div class="recipe-hero__meta">
@@ -80,9 +91,9 @@ require __DIR__ . '/includes/header.php';
           <button class="like-btn<?= $liked ? ' is-liked' : '' ?>" type="button"
                   data-recipe="<?= (int) $recipe['id'] ?>"
                   aria-pressed="<?= $liked ? 'true' : 'false' ?>">
-            <i class="fa<?= $liked ? 's' : 'r' ?> fa-heart"></i>
+            <i class="fa<?= $liked ? 's' : 'r' ?> fa-heart" aria-hidden="true"></i>
             <span class="like-btn__count"><?= (int) $recipe['likes'] > 0 ? number_format((int) $recipe['likes']) : '' ?></span>
-            <?= $liked ? 'Loved' : 'Love this' ?>
+            <span class="like-btn__label"><?= $liked ? 'Loved' : 'Love this' ?></span>
           </button>
           <?php if (!empty($recipe['article_url'])): ?>
             <a class="btn btn--ghost" href="<?= e($recipe['article_url']) ?>" target="_blank" rel="noopener noreferrer">
@@ -114,13 +125,13 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <?php if ($related): ?>
-      <section style="padding-top:4.5rem;">
+      <section class="related-section">
         <div class="section-head">
           <span class="eyebrow">Keep exploring</span>
           <h2>More <?= e($recipe['category']) ?> Recipes</h2>
         </div>
         <div class="card-grid">
-          <?php foreach ($related as $r): $recipe = $r; $liked = false; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
+          <?php foreach ($related as $r): $recipe = $r; $liked = isset($likedRelated[(int) $r['id']]); include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
         </div>
       </section>
     <?php endif; ?>

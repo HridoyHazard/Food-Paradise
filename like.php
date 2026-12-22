@@ -22,9 +22,13 @@ if (!is_logged_in()) {
 // Same-origin check for the fetch endpoint (CSRF defence; no form token needed here).
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($origin) {
-    $host = parse_url($origin, PHP_URL_HOST);
+    $parts = parse_url($origin);
+    $originHost = is_array($parts) ? ($parts['host'] ?? '') : '';
+    if (is_array($parts) && isset($parts['port'])) {
+        $originHost .= ':' . $parts['port'];
+    }
     $self = $_SERVER['HTTP_HOST'] ?? '';
-    if (strcasecmp((string) $host, (string) $self) !== 0) {
+    if (strcasecmp((string) $originHost, (string) $self) !== 0) {
         http_response_code(403);
         echo json_encode(['ok' => false, 'error' => 'Cross-origin request rejected']);
         exit;

@@ -27,7 +27,9 @@ $signUpUrl = url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) :
 <link rel="icon" type="image/png" href="<?= url('img/logo1.png') ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="<?= url('css/style.css') ?>">
 <link rel="stylesheet" href="<?= url('css/auth.css') ?>">
 </head>
@@ -52,17 +54,18 @@ $signUpUrl = url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) :
   </div>
 
   <div class="auth-forms">
+    <?= flash_render() ?>
     <?php if ($authError): ?>
       <div class="alert alert--error" role="alert"><?= e($authError) ?></div>
     <?php endif; ?>
     <?php if ($next && !$authError): ?>
-      <p class="muted" style="margin:0 0 1rem;font-size:.9rem;">Please sign in or create an account to continue.</p>
+      <p class="auth-next-note">Please sign in or create an account to continue.</p>
     <?php endif; ?>
 
-    <div class="auth-tabs" role="tablist">
-      <a class="auth-tab<?= $mode === 'signin' ? ' is-active' : '' ?>" href="<?= e($signInUrl) ?>">Sign In</a>
-      <a class="auth-tab<?= $mode === 'signup' ? ' is-active' : '' ?>" href="<?= e($signUpUrl) ?>">Create Account</a>
-    </div>
+    <nav class="auth-tabs" aria-label="Account access">
+      <a class="auth-tab<?= $mode === 'signin' ? ' is-active' : '' ?>" href="<?= e($signInUrl) ?>"<?= $mode === 'signin' ? ' aria-current="page"' : '' ?>>Sign In</a>
+      <a class="auth-tab<?= $mode === 'signup' ? ' is-active' : '' ?>" href="<?= e($signUpUrl) ?>"<?= $mode === 'signup' ? ' aria-current="page"' : '' ?>>Create Account</a>
+    </nav>
 
     <?php if ($mode === 'signin'): ?>
       <form action="<?= url('login.php') ?>" method="POST" class="auth-form" novalidate>
@@ -112,5 +115,7 @@ $signUpUrl = url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) :
   </div>
 </div>
 
+<script>window.FP_BASE_URL = <?= json_encode(BASE_URL ?: '') ?>;</script>
+<script src="<?= url('js/main.js') ?>" defer></script>
 </body>
 </html>

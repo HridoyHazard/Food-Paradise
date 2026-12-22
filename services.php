@@ -132,39 +132,24 @@ $services = $ready
 
 $bookingService = null;
 if ($bookId > 0 && $user && $ready) {
-    $bookingService = db_one('SELECT * FROM services WHERE id = ? AND is_active = 1', [$bookId]);
+    foreach ($services as $serviceRow) {
+        if ((int) $serviceRow['id'] === $bookId) {
+            $bookingService = $serviceRow;
+            break;
+        }
+    }
     if (!$bookingService) {
         flash_set('error', 'That service is no longer available for booking.');
         redirect(url('services.php'));
     }
 }
 
-$myBookings = ($user && $ready)
-    ? db_all(
-        'SELECT b.*, s.title AS service_title, s.icon AS service_icon, s.image AS service_image,
-                s.provider AS service_provider, s.price AS service_price,
-                s.duration AS service_duration, s.payment_method AS service_payment
-         FROM service_bookings b
-         LEFT JOIN services s ON s.id = b.service_id
-         WHERE b.user_id = ?
-         ORDER BY b.created_at DESC',
-        [$user['id']]
-    )
-    : [];
-
-$totalBookings = count($myBookings);
-$activeBookings = 0;
-$completedBookings = 0;
-foreach ($myBookings as $b) {
-    if (in_array($b['status'], ['pending', 'confirmed'], true)) {
-        $activeBookings++;
-    } elseif ($b['status'] === 'completed') {
-        $completedBookings++;
-    }
-}
+$myBookings = ($user && $ready) ? user_service_bookings((int) $user['id']) : [];
+$counts     = booking_counts($myBookings);
 $serviceCount = count($services);
 
 $pageTitle = 'Services';
+$activeNav = 'services';
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -172,51 +157,72 @@ require __DIR__ . '/includes/header.php';
   <div class="container">
 
     <!-- ============ Page intro ============ -->
-    <div class="section-head services-intro">
-      <span class="eyebrow">What we offer</span>
-      <h1>Our Services</h1>
-      <p>From food photography to hands-on cooking courses — explore what we do and book a service that suits you.</p>
-      <div class="services-intro__actions">
-        <?php if ($user): ?>
-          <a class="pill" href="#services-list"><i class="fa-solid fa-bell-concierge"></i> <?= $serviceCount ?> service<?= $serviceCount === 1 ? '' : 's' ?></a>
-          <a class="pill" href="#my-bookings"><i class="fa-regular fa-calendar-check"></i> My bookings (<?= $totalBookings ?>)</a>
-        <?php else: ?>
-          <a class="btn btn--primary btn--sm" href="<?= url('sign.php') ?>"><i class="fa-solid fa-right-to-bracket"></i> Sign In to Book</a>
-          <a class="btn btn--ghost btn--sm" href="<?= url('sign.php?mode=signup') ?>">Create Account</a>
-        <?php endif; ?>
+    <header class="page-hero services-hero">
+      <div class="page-hero__text">
+        <span class="eyebrow">What we offer</span>
+        <h1>Our Services</h1>
+        <p>From food photography to hands-on cooking courses — explore what we do and book a service that suits you.</p>
+        <div class="page-hero__actions">
+          <?php if ($user): ?>
+            <a class="btn btn--primary" href="#services-list"><i class="fa-solid fa-bell-concierge" aria-hidden="true"></i> Browse Services</a>
+            <a class="btn btn--ghost" href="#my-bookings"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> My Bookings (<?= $counts['total'] ?>)</a>
+          <?php else: ?>
+            <a class="btn btn--primary" href="<?= url('sign.php?next=' . urlencode(url('services.php'))) ?>"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Sign In to Book</a>
+            <a class="btn btn--ghost" href="<?= url('sign.php?mode=signup&next=' . urlencode(url('services.php'))) ?>">Create Account</a>
+          <?php endif; ?>
+        </div>
       </div>
-    </div>
+
+      <aside class="steps-card" aria-labelledby="steps-title">
+        <span class="steps-card__badge"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Simple process</span>
+        <h2 id="steps-title">How booking works</h2>
+        <ol class="steps-list">
+          <li>
+            <span class="steps-list__num">1</span>
+            <div><strong>Choose a service</strong><span class="steps-list__text">Compare what's on offer, prices and providers.</span></div>
+          </li>
+          <li>
+            <span class="steps-list__num">2</span>
+            <div><strong>Pick a date &amp; time</strong><span class="steps-list__text">Send a request for the slot that suits you.</span></div>
+          </li>
+          <li>
+            <span class="steps-list__num">3</span>
+            <div><strong>Get approved</strong><span class="steps-list__text">An administrator confirms your booking.</span></div>
+          </li>
+        </ol>
+      </aside>
+    </header>
 
     <!-- ============ Booking panel ============ -->
     <?php if ($bookingService): ?>
-      <section class="booking-panel" id="booking" aria-label="Book <?= e($bookingService['title']) ?>">
+      <section class="booking-panel" id="booking" aria-labelledby="booking-title">
         <div class="booking-panel__service">
           <div class="booking-panel__media<?= trim((string) $bookingService['image']) === '' ? ' booking-panel__media--icon' : '' ?>">
             <?php if (trim((string) $bookingService['image']) !== ''): ?>
-              <img src="<?= e(image_url($bookingService['image'])) ?>" alt="<?= e($bookingService['title']) ?>">
+              <img src="<?= e(image_url($bookingService['image'])) ?>" alt="<?= e($bookingService['title']) ?>" fetchpriority="high" decoding="async">
             <?php else: ?>
               <i class="fa-solid <?= e(service_icon($bookingService['icon'])) ?>" aria-hidden="true"></i>
             <?php endif; ?>
           </div>
           <span class="eyebrow">Book a service</span>
-          <h2><?= e($bookingService['title']) ?></h2>
+          <h2 id="booking-title"><?= e($bookingService['title']) ?></h2>
           <?php if (trim((string) $bookingService['description']) !== ''): ?>
-            <p class="muted"><?= nl2br(e($bookingService['description'])) ?></p>
+            <p class="booking-panel__desc"><?= nl2br(e($bookingService['description'])) ?></p>
           <?php endif; ?>
           <ul class="service-tile__meta">
             <?php if ($bookingService['duration'] !== ''): ?>
-              <li><i class="fa-regular fa-clock"></i> <?= e($bookingService['duration']) ?></li>
+              <li><i class="fa-regular fa-clock" aria-hidden="true"></i> <?= e($bookingService['duration']) ?></li>
             <?php endif; ?>
             <?php if ($bookingService['provider'] !== ''): ?>
-              <li><i class="fa-solid fa-building"></i> <?= e($bookingService['provider']) ?></li>
+              <li><i class="fa-solid fa-building" aria-hidden="true"></i> <?= e($bookingService['provider']) ?></li>
             <?php endif; ?>
             <?php if ($bookingService['payment_method'] !== ''): ?>
-              <li><i class="fa-regular fa-credit-card"></i> <?= e($bookingService['payment_method']) ?></li>
+              <li><i class="fa-regular fa-credit-card" aria-hidden="true"></i> <?= e($bookingService['payment_method']) ?></li>
             <?php endif; ?>
           </ul>
           <div class="booking-panel__foot">
             <span class="service-tile__price"><?= e(format_price($bookingService['price'])) ?></span>
-            <a class="btn btn--ghost btn--sm" href="<?= url('services.php') ?>"><i class="fa-solid fa-arrow-left"></i> All Services</a>
+            <a class="btn btn--ghost btn--sm" href="<?= url('services.php') ?>"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All Services</a>
           </div>
         </div>
 
@@ -255,17 +261,26 @@ require __DIR__ . '/includes/header.php';
             Booking as <strong><?= e($user['username']) ?></strong> (<?= e($user['email']) ?>).
             We will confirm your request by email after review.
           </p>
-          <button type="submit" class="btn btn--primary"><i class="fa-regular fa-calendar-check"></i> Request Booking</button>
+          <button type="submit" class="btn btn--primary btn--block"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Request Booking</button>
         </form>
       </section>
     <?php endif; ?>
 
     <!-- ============ Services grid ============ -->
-    <section id="services-list" aria-label="Available services">
+    <section id="services-list" class="services-list" aria-labelledby="services-list-title">
+      <div class="section-bar">
+        <div>
+          <span class="eyebrow">Available now</span>
+          <h2 id="services-list-title">Choose a service</h2>
+        </div>
+        <span class="section-bar__count"><i class="fa-solid fa-bell-concierge" aria-hidden="true"></i> <?= $serviceCount ?> service<?= $serviceCount === 1 ? '' : 's' ?></span>
+      </div>
+
       <?php if ($services): ?>
         <div class="services-grid">
           <?php foreach ($services as $s): ?>
-            <article class="service-tile">
+            <?php $selected = $bookingService && (int) $bookingService['id'] === (int) $s['id']; ?>
+            <article class="service-tile<?= $selected ? ' is-selected' : '' ?>">
               <div class="service-tile__media<?= trim((string) $s['image']) === '' ? ' service-tile__media--icon' : '' ?>">
                 <?php if (trim((string) $s['image']) !== ''): ?>
                   <img src="<?= e(image_url($s['image'])) ?>" alt="<?= e($s['title']) ?>" loading="lazy" decoding="async">
@@ -273,31 +288,31 @@ require __DIR__ . '/includes/header.php';
                   <i class="fa-solid <?= e(service_icon($s['icon'])) ?>" aria-hidden="true"></i>
                 <?php endif; ?>
                 <?php if ($s['duration'] !== ''): ?>
-                  <span class="service-tile__badge"><i class="fa-regular fa-clock"></i> <?= e($s['duration']) ?></span>
+                  <span class="service-tile__badge"><i class="fa-regular fa-clock" aria-hidden="true"></i> <?= e($s['duration']) ?></span>
                 <?php endif; ?>
               </div>
               <div class="service-tile__body">
                 <h3><?= e($s['title']) ?></h3>
                 <?php if (trim((string) $s['description']) !== ''): ?>
-                  <p class="service-tile__desc"><?= nl2br(e($s['description'])) ?></p>
+                  <p class="service-tile__desc"><?= e($s['description']) ?></p>
                 <?php endif; ?>
                 <ul class="service-tile__meta">
                   <?php if ($s['provider'] !== ''): ?>
-                    <li><i class="fa-solid fa-building"></i> <?= e($s['provider']) ?></li>
+                    <li><i class="fa-solid fa-building" aria-hidden="true"></i> <?= e($s['provider']) ?></li>
                   <?php endif; ?>
                   <?php if ($s['payment_method'] !== ''): ?>
-                    <li><i class="fa-regular fa-credit-card"></i> <?= e($s['payment_method']) ?></li>
+                    <li><i class="fa-regular fa-credit-card" aria-hidden="true"></i> <?= e($s['payment_method']) ?></li>
                   <?php endif; ?>
                 </ul>
                 <div class="service-tile__footer">
                   <span class="service-tile__price"><?= e(format_price($s['price'])) ?></span>
                   <?php if ($user): ?>
                     <a class="btn btn--primary btn--sm" href="<?= url('services.php?book=' . (int) $s['id']) ?>#booking">
-                      <i class="fa-regular fa-calendar-plus"></i> Book Now
+                      <i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> <?= $selected ? 'Booking…' : 'Book Now' ?>
                     </a>
                   <?php else: ?>
                     <a class="btn btn--primary btn--sm" href="<?= url('sign.php?next=' . urlencode(url('services.php?book=' . (int) $s['id']))) ?>">
-                      <i class="fa-solid fa-right-to-bracket"></i> Sign In to Book
+                      <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Sign In to Book
                     </a>
                   <?php endif; ?>
                 </div>
@@ -307,7 +322,8 @@ require __DIR__ . '/includes/header.php';
         </div>
       <?php else: ?>
         <div class="empty-state">
-          <i class="fa-solid fa-bell-concierge"></i>
+          <span class="empty-state__icon" aria-hidden="true"><i class="fa-solid fa-bell-concierge"></i></span>
+          <h3>No services listed yet</h3>
           <p>No services are listed right now. Please check back soon.</p>
         </div>
       <?php endif; ?>
@@ -315,17 +331,20 @@ require __DIR__ . '/includes/header.php';
 
     <!-- ============ Member bookings / guest call-to-action ============ -->
     <?php if ($user): ?>
-      <section class="services-bookings" id="my-bookings">
+      <section class="services-bookings" id="my-bookings" aria-labelledby="my-bookings-title">
         <div class="services-section-head">
-          <div>
-            <span class="eyebrow">Your requests</span>
-            <h2>My Bookings</h2>
-            <p class="muted">
-              <?= $totalBookings ?> booking<?= $totalBookings === 1 ? '' : 's' ?> &middot;
-              <?= $activeBookings ?> active &middot; <?= $completedBookings ?> completed
-            </p>
+          <div class="panel-heading">
+            <span class="panel-icon" aria-hidden="true"><i class="fa-regular fa-calendar-check"></i></span>
+            <div>
+              <span class="eyebrow">Your requests</span>
+              <h2 id="my-bookings-title">My Bookings</h2>
+              <p class="muted">
+                <?= $counts['total'] ?> booking<?= $counts['total'] === 1 ? '' : 's' ?> &middot;
+                <?= $counts['active'] ?> active &middot; <?= $counts['completed'] ?> completed
+              </p>
+            </div>
           </div>
-          <a class="btn btn--ghost btn--sm" href="<?= url('profile.php#bookings') ?>"><i class="fa-solid fa-id-card"></i> Manage in Profile</a>
+          <a class="btn btn--ghost btn--sm" href="<?= url('profile.php#bookings') ?>"><i class="fa-solid fa-id-card" aria-hidden="true"></i> Manage in Profile</a>
         </div>
 
         <?php if ($myBookings): ?>
@@ -336,22 +355,23 @@ require __DIR__ . '/includes/header.php';
           </div>
         <?php else: ?>
           <div class="empty-state">
-            <i class="fa-regular fa-calendar"></i>
+            <span class="empty-state__icon" aria-hidden="true"><i class="fa-regular fa-calendar"></i></span>
+            <h3>Nothing booked yet</h3>
             <p>You haven't booked any services yet. Pick one above and we'll take care of the rest.</p>
           </div>
         <?php endif; ?>
       </section>
     <?php else: ?>
-      <section class="services-cta">
+      <section class="services-cta" aria-labelledby="services-cta-title">
         <div class="services-cta__icon" aria-hidden="true"><i class="fa-regular fa-calendar-check"></i></div>
         <div class="services-cta__text">
           <span class="eyebrow">Ready when you are</span>
-          <h2>Want to book a service?</h2>
+          <h2 id="services-cta-title">Want to book a service?</h2>
           <p class="muted">Sign in or create a free account to reserve a date and time — it only takes a minute.</p>
         </div>
         <div class="services-cta__actions">
-          <a class="btn btn--primary" href="<?= url('sign.php') ?>">Sign In</a>
-          <a class="btn btn--ghost" href="<?= url('sign.php?mode=signup') ?>">Create Account</a>
+          <a class="btn btn--primary" href="<?= url('sign.php?next=' . urlencode(url('services.php'))) ?>">Sign In</a>
+          <a class="btn btn--ghost" href="<?= url('sign.php?mode=signup&next=' . urlencode(url('services.php'))) ?>">Create Account</a>
         </div>
       </section>
     <?php endif; ?>

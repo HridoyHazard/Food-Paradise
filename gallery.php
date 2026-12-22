@@ -17,6 +17,7 @@ if (content_tables_ready()) {
 }
 
 $pageTitle = 'Gallery';
+$activeNav = 'gallery';
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -28,10 +29,10 @@ require __DIR__ . '/includes/header.php';
       <p><?= count($items) ?> photo<?= count($items) === 1 ? '' : 's' ?> from our kitchen and our travels. Tap any photo to view it full size.</p>
     </div>
 
-    <div class="pill-row" style="margin-bottom:2.4rem;">
-      <a class="pill<?= $active === '' ? ' is-active' : '' ?>" href="<?= url('gallery.php') ?>">All</a>
+    <div class="pill-row pill-row--filters">
+      <a class="pill<?= $active === '' ? ' is-active' : '' ?>"<?= $active === '' ? ' aria-current="true"' : '' ?> href="<?= url('gallery.php') ?>">All</a>
       <?php foreach (CATEGORIES as $cat): ?>
-        <a class="pill<?= $active === $cat ? ' is-active' : '' ?>" href="<?= url('gallery.php?category=' . urlencode($cat)) ?>"><?= e($cat) ?></a>
+        <a class="pill<?= $active === $cat ? ' is-active' : '' ?>"<?= $active === $cat ? ' aria-current="true"' : '' ?> href="<?= url('gallery.php?category=' . urlencode($cat)) ?>"><?= e($cat) ?></a>
       <?php endforeach; ?>
     </div>
 
@@ -47,8 +48,9 @@ require __DIR__ . '/includes/header.php';
       </div>
     <?php else: ?>
       <div class="empty-state">
-        <i class="fa-solid fa-camera"></i>
-        <p>No photos in this category yet.</p>
+        <span class="empty-state__icon" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>
+        <h3>No photos here yet</h3>
+        <p>No photos in this category yet. Try another category or view the full gallery.</p>
         <a class="btn btn--ghost" href="<?= url('gallery.php') ?>">View All</a>
       </div>
     <?php endif; ?>

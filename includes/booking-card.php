@@ -24,15 +24,15 @@ $serviceTitle = $booking['service_title'] ?? 'Service no longer available';
         <span class="status-badge status-badge--<?= e($booking['status']) ?>"><?= e(ucfirst($booking['status'])) ?></span>
       </div>
       <ul class="booking-card__meta">
-        <li><i class="fa-solid fa-tag"></i> <?= e(format_price($booking['service_price'] ?? 0)) ?></li>
+        <li><i class="fa-solid fa-tag" aria-hidden="true"></i> <?= e(format_price($booking['service_price'] ?? 0)) ?></li>
         <?php if (!empty($booking['service_duration'])): ?>
-          <li><i class="fa-regular fa-clock"></i> <?= e($booking['service_duration']) ?></li>
+          <li><i class="fa-regular fa-clock" aria-hidden="true"></i> <?= e($booking['service_duration']) ?></li>
         <?php endif; ?>
         <?php if (!empty($booking['service_provider'])): ?>
-          <li><i class="fa-solid fa-building"></i> <?= e($booking['service_provider']) ?></li>
+          <li><i class="fa-solid fa-building" aria-hidden="true"></i> <?= e($booking['service_provider']) ?></li>
         <?php endif; ?>
         <?php if (!empty($booking['service_payment'])): ?>
-          <li><i class="fa-regular fa-credit-card"></i> <?= e($booking['service_payment']) ?></li>
+          <li><i class="fa-regular fa-credit-card" aria-hidden="true"></i> <?= e($booking['service_payment']) ?></li>
         <?php endif; ?>
       </ul>
     </div>
@@ -55,18 +55,19 @@ $serviceTitle = $booking['service_title'] ?? 'Service no longer available';
 
   <div class="booking-card__foot">
     <p class="booking-card__stamps">
+      <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
       Requested <?= e(date('M j, Y H:i', strtotime($booking['created_at']))) ?>
       <?php if (!empty($booking['rescheduled_at'])): ?>
-        &middot; <i class="fa-solid fa-rotate"></i> Rescheduled <?= e(date('M j, Y H:i', strtotime($booking['rescheduled_at']))) ?>
+        <span class="booking-card__rescheduled"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Rescheduled <?= e(date('M j, Y H:i', strtotime($booking['rescheduled_at']))) ?></span>
       <?php endif; ?>
     </p>
     <?php if ($canChange): ?>
-      <form method="POST" action="<?= e($bookingAction) ?>"
+      <form method="POST" action="<?= e($bookingAction) ?>" class="booking-card__cancel"
             data-confirm="Cancel your booking for “<?= e($serviceTitle) ?>”?">
         <?= csrf_field() ?>
         <input type="hidden" name="do" value="cancel">
         <input type="hidden" name="booking_id" value="<?= (int) $booking['id'] ?>">
-        <button type="submit" class="btn btn--ghost btn--sm"><i class="fa-solid fa-xmark"></i> Cancel</button>
+        <button type="submit" class="btn btn--ghost btn--sm"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Cancel booking</button>
       </form>
     <?php endif; ?>
   </div>

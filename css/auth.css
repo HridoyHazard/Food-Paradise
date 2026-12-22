@@ -59,6 +59,9 @@
 .auth-tab:hover { color: var(--primary); }
 .auth-tab.is-active { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
 
+.auth-forms > .alert { margin: 0 0 1rem; }
+.auth-next-note { margin: 0 0 1rem; font-size: .9rem; color: var(--ink-soft); }
+
 .auth-form h2 { font-size: 1.7rem; margin-bottom: .2em; }
 .auth-form .muted { margin-bottom: 1.4rem; font-size: .92rem; }
 

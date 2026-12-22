@@ -62,8 +62,8 @@ require __DIR__ . '/includes/header.php';
   <div class="panel__head">
     <h2>Members (<?= count($users) ?>)</h2>
     <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
-      <i class="fa-solid fa-magnifying-glass"></i>
-      <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search users…">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search users…" aria-label="Search users">
     </form>
   </div>
 
@@ -100,7 +100,7 @@ require __DIR__ . '/includes/header.php';
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
-                <button class="btn btn--danger btn--sm" type="submit"><i class="fa-solid fa-trash"></i></button>
+                <button class="btn btn--danger btn--sm" type="submit" aria-label="Delete user <?= e($u['username']) ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
               </form>
             </div>
             <?php else: ?>

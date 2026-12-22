@@ -3,17 +3,21 @@ require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
 require_upgraded();
 
-$stats = [
-    'recipes'  => (int) db_val('SELECT COUNT(*) FROM recipes'),
-    'views'    => (int) db_val('SELECT COALESCE(SUM(views), 0) FROM recipes'),
-    'likes'    => (int) db_val('SELECT COUNT(*) FROM recipe_likes'),
-    'users'    => (int) db_val('SELECT COUNT(*) FROM users'),
-    'services' => (int) db_val('SELECT COUNT(*) FROM services'),
-    'bookings' => (int) db_val('SELECT COUNT(*) FROM service_bookings'),
-    'pending'  => (int) db_val("SELECT COUNT(*) FROM service_bookings WHERE status = 'pending'"),
-    'photos'   => (int) db_val('SELECT COUNT(*) FROM gallery_items'),
-    'unread'   => (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0'),
-];
+$stats = db_one(
+    "SELECT
+        (SELECT COUNT(*) FROM recipes) AS recipes,
+        (SELECT COALESCE(SUM(views), 0) FROM recipes) AS views,
+        (SELECT COUNT(*) FROM recipe_likes) AS likes,
+        (SELECT COUNT(*) FROM users) AS users,
+        (SELECT COUNT(*) FROM services) AS services,
+        (SELECT COUNT(*) FROM service_bookings) AS bookings,
+        (SELECT COUNT(*) FROM service_bookings WHERE status = 'pending') AS pending,
+        (SELECT COUNT(*) FROM gallery_items) AS photos,
+        (SELECT COUNT(*) FROM contact_messages WHERE is_read = 0) AS unread"
+) ?: [];
+foreach ($stats as $key => $value) {
+    $stats[$key] = (int) $value;
+}
 
 $topRecipes = db_all(
     'SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
