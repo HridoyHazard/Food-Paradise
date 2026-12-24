@@ -9,8 +9,8 @@ require_upgraded();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $do = $_POST['do'] ?? '';
-    $id = (int) ($_POST['id'] ?? 0);
+    $do = input_str($_POST['do'] ?? '');
+    $id = (int) input_str($_POST['id'] ?? 0);
 
     if ($id === (int) $me['id']) {
         flash_set('error', 'You cannot modify your own account here.');
@@ -31,9 +31,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($do === 'delete' && $id > 0) {
         if (db_one('SELECT id FROM users WHERE id = ?', [$id])) {
-            db_exec('DELETE FROM users WHERE id = ?', [$id]);
-            db_exec('DELETE FROM recipe_likes WHERE user_id = ?', [$id]);
-            db_exec('DELETE FROM service_bookings WHERE user_id = ?', [$id]);
+            db()->begin_transaction();
+            try {
+                db_exec('DELETE FROM recipe_likes WHERE user_id = ?', [$id]);
+                db_exec('DELETE FROM service_bookings WHERE user_id = ?', [$id]);
+                db_exec('DELETE FROM users WHERE id = ?', [$id]);
+                db()->commit();
+            } catch (Throwable $e) {
+                db()->rollback();
+                throw $e;
+            }
             flash_set('success', 'User, their likes and bookings deleted.');
         } else {
             flash_set('error', 'That user no longer exists.');
@@ -44,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect(url('admin/users.php'));
 }
 
-$q = trim($_GET['q'] ?? '');
+$q = trim(input_str($_GET['q'] ?? ''));
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 20;
 $baseSelect = 'SELECT u.id, u.username, u.email, u.role, u.created_at,
@@ -52,8 +59,9 @@ $baseSelect = 'SELECT u.id, u.username, u.email, u.role, u.created_at,
                FROM users u';
 $whereSql  = $q !== '' ? "WHERE u.username LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'" : '';
 $countP    = $q !== '' ? ['%' . like_escape($q) . '%', '%' . like_escape($q) . '%'] : [];
-$offset    = ($page - 1) * $perPage;
 $totalRows = (int) db_val("SELECT COUNT(*) FROM users u $whereSql", $countP);
+$page      = min($page, max(1, (int) ceil($totalRows / $perPage)));
+$offset    = ($page - 1) * $perPage;
 $users     = db_all("$baseSelect $whereSql ORDER BY u.id DESC LIMIT $perPage OFFSET $offset", $countP);
 
 $pageTitle = 'Users';

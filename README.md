@@ -50,7 +50,10 @@ Built with plain **PHP + MySQL** (no framework) on the front end with hand-craft
 - `password_hash()` / `password_verify()`; **legacy MD5 hashes are auto-upgraded on first sign-in**
 - Admin-only areas enforced server-side on every request
 - Upload validation: extension + real-MIME whitelist, size cap, random filenames, script execution blocked in `uploads/`
-- Hardened session cookies (HttpOnly, SameSite) and session-ID regeneration on login
+- Hardened session cookies (HttpOnly, SameSite, strict mode) and session-ID regeneration on login
+- Security headers on every response (CSP, nosniff, frame protection, referrer policy)
+- Brute-force throttling on sign-in and a honeypot on the contact form
+- CSRF token on the AJAX like endpoint plus a same-origin check
 
 ## Setup
 

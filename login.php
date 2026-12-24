@@ -10,8 +10,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
-$next   = safe_next_path((string) ($_POST['next'] ?? ''));
-$result = attempt_login((string) ($_POST['username'] ?? ''), (string) ($_POST['password'] ?? ''));
+$next     = safe_next_path(input_str($_POST['next'] ?? ''));
+$username = trim(input_str($_POST['username'] ?? ''));
+$result   = attempt_login($username, input_str($_POST['password'] ?? ''));
 
 if ($result['ok']) {
     flash_set('success', 'Welcome back, ' . current_user()['username'] . '!');
@@ -19,5 +20,5 @@ if ($result['ok']) {
 }
 
 $_SESSION['auth_error'] = $result['error'] ?? 'Sign-in failed. Please try again.';
-$_SESSION['auth_old']   = ['username' => trim((string) ($_POST['username'] ?? '')), 'email' => ''];
+$_SESSION['auth_old']   = ['username' => $username, 'email' => ''];
 redirect(url('sign.php' . ($next ? '?next=' . urlencode($next) : '')));

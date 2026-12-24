@@ -14,10 +14,10 @@ $maxDate = (new DateTime('today'))->modify('+365 days');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $do = $_POST['do'] ?? '';
+    $do = input_str($_POST['do'] ?? '');
 
     if ($do === 'book') {
-        $serviceId = (int) ($_POST['service_id'] ?? 0);
+        $serviceId = (int) input_str($_POST['service_id'] ?? 0);
 
         if (!$user) {
             flash_set('error', 'Please sign in to book a service.');
@@ -36,22 +36,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect(url('services.php'));
         }
 
-        $date  = trim((string) ($_POST['booking_date'] ?? ''));
-        $slot  = trim((string) ($_POST['time_slot'] ?? ''));
-        $notes = trim((string) ($_POST['notes'] ?? ''));
+        $date  = trim(input_str($_POST['booking_date'] ?? ''));
+        $slot  = trim(input_str($_POST['time_slot'] ?? ''));
+        $notes = trim(input_str($_POST['notes'] ?? ''));
+
+        $failBook = function (string $message) use ($backTo, $date, $slot, $notes): void {
+            form_stash_set('service_booking', ['booking_date' => $date, 'time_slot' => $slot, 'notes' => $notes]);
+            flash_set('error', $message);
+            redirect($backTo);
+        };
 
         $dateObj = DateTime::createFromFormat('!Y-m-d', $date);
         if (!$dateObj || $dateObj->format('Y-m-d') !== $date || $dateObj < $today || $dateObj > $maxDate) {
-            flash_set('error', 'Please choose a valid booking date (today or within the next 12 months).');
-            redirect($backTo);
+            $failBook('Please choose a valid booking date (today or within the next 12 months).');
         }
         if (!in_array($slot, SERVICE_TIME_SLOTS, true)) {
-            flash_set('error', 'Please choose a preferred time slot.');
-            redirect($backTo);
+            $failBook('Please choose a preferred time slot.');
         }
         if (mb_strlen($notes) > 1000) {
-            flash_set('error', 'Please keep your notes under 1000 characters.');
-            redirect($backTo);
+            $failBook('Please keep your notes under 1000 characters.');
         }
 
         // Serialize concurrent booking requests for the same member (double-click
@@ -67,8 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             if ($duplicate) {
                 db()->commit();
-                flash_set('error', 'You already have a booking for this service in that time slot.');
-                redirect($backTo);
+                $failBook('You already have a booking for this service in that time slot.');
             }
 
             db_insert(
@@ -94,11 +96,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $result = $ready
             ? reschedule_service_booking(
-                (int) ($_POST['booking_id'] ?? 0),
+                (int) input_str($_POST['booking_id'] ?? 0),
                 (int) $user['id'],
-                trim((string) ($_POST['booking_date'] ?? '')),
-                trim((string) ($_POST['time_slot'] ?? '')),
-                trim((string) ($_POST['notes'] ?? ''))
+                trim(input_str($_POST['booking_date'] ?? '')),
+                trim(input_str($_POST['time_slot'] ?? '')),
+                trim(input_str($_POST['notes'] ?? ''))
             )
             : ['ok' => false, 'error' => 'Booking is not available until the database upgrade has been run.'];
         if ($result['ok']) {
@@ -114,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash_set('error', 'Please sign in to manage your bookings.');
             redirect(url('sign.php?next=' . urlencode(url('services.php'))));
         }
-        $bookingId = (int) ($_POST['booking_id'] ?? 0);
+        $bookingId = (int) input_str($_POST['booking_id'] ?? 0);
         $result = $ready
             ? cancel_service_booking($bookingId, (int) $user['id'])
             : ['ok' => false, 'error' => 'Booking is not available until the database upgrade has been run.'];
@@ -131,9 +133,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 /* ----------------------------- Read data ----------------------------- */
 
-$q = trim((string) ($_GET['q'] ?? ''));
+$q = trim(input_str($_GET['q'] ?? ''));
 
-$bookId = (int) ($_GET['book'] ?? 0);
+$bookId = (int) input_str($_GET['book'] ?? 0);
 if ($bookId > 0 && !$user && $ready) {
     flash_set('error', 'Please sign in to book a service.');
     redirect(url('sign.php?next=' . urlencode(url('services.php?book=' . $bookId))));
@@ -167,6 +169,7 @@ if ($ready) {
 
 $myBookings = ($user && $ready) ? user_service_bookings((int) $user['id']) : [];
 $counts     = booking_counts($myBookings);
+$bkOld      = form_stash_get('service_booking');
 
 $pageTitle = 'Services';
 $activeNav = 'services';
@@ -180,7 +183,7 @@ require __DIR__ . '/includes/header.php';
     <div class="section-head">
       <span class="eyebrow">What we offer</span>
       <h2>Our Services</h2>
-      <p><?= $serviceCount ?> service<?= $serviceCount === 1 ? '' : 's' ?> available — search, compare and book the one that suits you.</p>
+      <p><?php if ($q !== ''): ?><?= count($services) ?> service<?= count($services) === 1 ? '' : 's' ?> match your search<?php else: ?><?= $serviceCount ?> service<?= $serviceCount === 1 ? '' : 's' ?> available — search, compare and book the one that suits you<?php endif; ?>.</p>
     </div>
 
     <!-- ============ Booking panel ============ -->
@@ -228,14 +231,15 @@ require __DIR__ . '/includes/header.php';
             <div class="form-group">
               <label for="bk-date">Preferred date *</label>
               <input type="date" id="bk-date" name="booking_date" required
-                     min="<?= e($today->format('Y-m-d')) ?>" max="<?= e($maxDate->format('Y-m-d')) ?>">
+                     min="<?= e($today->format('Y-m-d')) ?>" max="<?= e($maxDate->format('Y-m-d')) ?>"
+                     value="<?= e($bkOld['booking_date'] ?? '') ?>">
             </div>
             <div class="form-group">
               <label for="bk-slot">Time slot *</label>
               <select id="bk-slot" name="time_slot" required>
-                <option value="" disabled selected>Choose a time…</option>
+                <option value="" disabled<?= empty($bkOld['time_slot']) ? ' selected' : '' ?>>Choose a time…</option>
                 <?php foreach (SERVICE_TIME_SLOTS as $slot): ?>
-                  <option value="<?= e($slot) ?>"><?= e($slot) ?></option>
+                  <option value="<?= e($slot) ?>"<?= ($bkOld['time_slot'] ?? '') === $slot ? ' selected' : '' ?>><?= e($slot) ?></option>
                 <?php endforeach; ?>
               </select>
             </div>
@@ -244,7 +248,7 @@ require __DIR__ . '/includes/header.php';
           <div class="form-group">
             <label for="bk-notes">Notes (optional)</label>
             <textarea id="bk-notes" name="notes" maxlength="1000" rows="4"
-                      placeholder="Tell us about your event, number of guests, or anything else we should know."></textarea>
+                      placeholder="Tell us about your event, number of guests, or anything else we should know."><?= e($bkOld['notes'] ?? '') ?></textarea>
           </div>
 
           <p class="form-hint booking-form__as">
@@ -270,7 +274,15 @@ require __DIR__ . '/includes/header.php';
 
     <!-- ============ Services grid ============ -->
     <?php if ($services): ?>
-      <div class="card-grid" id="services-list">
+      <?php
+        // Fixed tracks keep every tile the same width and rows aligned.
+        // 2 or 4 services fill a 2-up grid evenly; a single service is
+        // centered at a readable width; anything else runs 3-up.
+        $tileCount = count($services);
+        $gridClass = $tileCount === 1 ? ' services-grid--single'
+          : (in_array($tileCount, [2, 4], true) ? ' services-grid--two' : '');
+      ?>
+      <div class="services-grid<?= $gridClass ?>" id="services-list">
         <?php foreach ($services as $s): ?>
           <?php $selected = $bookingService && (int) $bookingService['id'] === (int) $s['id']; ?>
           <article class="service-tile reveal<?= $selected ? ' is-selected' : '' ?>">
@@ -299,9 +311,13 @@ require __DIR__ . '/includes/header.php';
               </ul>
               <div class="service-tile__footer">
                 <span class="service-tile__price"><?= e(format_price($s['price'])) ?></span>
-                <?php if ($user): ?>
+                <?php if ($user && $selected): ?>
+                  <a class="btn btn--primary btn--sm" href="#booking">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Selected
+                  </a>
+                <?php elseif ($user): ?>
                   <a class="btn btn--primary btn--sm" href="<?= url('services.php?book=' . (int) $s['id']) ?>#booking">
-                    <i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> <?= $selected ? 'Booking…' : 'Book Now' ?>
+                    <i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> Book Now
                   </a>
                 <?php else: ?>
                   <a class="btn btn--primary btn--sm" href="<?= url('sign.php?next=' . urlencode(url('services.php?book=' . (int) $s['id']))) ?>">

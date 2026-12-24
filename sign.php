@@ -5,15 +5,20 @@
  */
 require __DIR__ . '/includes/bootstrap.php';
 
-$next = safe_next_path($_GET['next'] ?? '');
+$next = safe_next_path(input_str($_GET['next'] ?? ''));
 
 if (is_logged_in()) {
     redirect($next ?? url('welcome.php'));
 }
 
-$mode      = ($_GET['mode'] ?? '') === 'signup' ? 'signup' : 'signin';
-$authError = $_SESSION['auth_error'] ?? '';
-$old       = $_SESSION['auth_old'] ?? ['username' => '', 'email' => ''];
+$mode      = input_str($_GET['mode'] ?? '') === 'signup' ? 'signup' : 'signin';
+$pageTitle = $mode === 'signup' ? 'Create Account' : 'Sign In';
+$authError = input_str($_SESSION['auth_error'] ?? '');
+$oldStash  = $_SESSION['auth_old'] ?? [];
+$old       = [
+    'username' => input_str(is_array($oldStash) ? ($oldStash['username'] ?? '') : ''),
+    'email'    => input_str(is_array($oldStash) ? ($oldStash['email'] ?? '') : ''),
+];
 unset($_SESSION['auth_error'], $_SESSION['auth_old']);
 $signInUrl = url('sign.php' . ($next ? '?next=' . urlencode($next) : ''));
 $signUpUrl = url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) : ''));
@@ -23,7 +28,8 @@ $signUpUrl = url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) :
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign In &middot; <?= e(APP_NAME) ?></title>
+<title><?= e($pageTitle) ?> &middot; <?= e(APP_NAME) ?></title>
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="<?= url('img/logo1.png') ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -105,7 +111,7 @@ $signUpUrl = url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) :
         <div class="form-group">
           <label for="reg-password">Password</label>
           <input type="password" id="reg-password" name="password" required
-                 autocomplete="new-password" minlength="8">
+                 autocomplete="new-password" minlength="8" maxlength="72">
           <p class="form-hint">At least 8 characters.</p>
         </div>
         <button type="submit" class="btn btn--primary btn--block">Create Account</button>

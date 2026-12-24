@@ -4,9 +4,9 @@
  */
 require __DIR__ . '/includes/bootstrap.php';
 
-$q        = trim($_GET['q'] ?? '');
-$category = trim($_GET['category'] ?? '');
-$sort     = $_GET['sort'] ?? 'newest';
+$q        = trim(input_str($_GET['q'] ?? ''));
+$category = trim(input_str($_GET['category'] ?? ''));
+$sort     = input_str($_GET['sort'] ?? 'newest');
 $page     = max(1, (int) ($_GET['page'] ?? 1));
 $perPage  = 9;
 
@@ -116,8 +116,12 @@ require __DIR__ . '/includes/header.php';
     <?php else: ?>
       <div class="empty-state">
         <i class="fa-solid fa-magnifying-glass"></i>
-        <p>No recipes match<?= $q !== '' || $category !== '' ? ' your filters' : '' ?>. Try a different search or category.</p>
-        <a class="btn btn--ghost" href="<?= url('recipes.php') ?>">Clear Filters</a>
+        <?php if ($q !== '' || $category !== ''): ?>
+          <p>No recipes match your filters. Try a different search or category.</p>
+          <a class="btn btn--ghost" href="<?= url('recipes.php') ?>">Clear Filters</a>
+        <?php else: ?>
+          <p>No recipes yet. An administrator can add them from the dashboard.</p>
+        <?php endif; ?>
       </div>
     <?php endif; ?>
   </div>

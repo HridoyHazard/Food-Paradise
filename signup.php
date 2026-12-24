@@ -10,19 +10,27 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
-$next   = safe_next_path((string) ($_POST['next'] ?? ''));
-$result = register_user((string) ($_POST['username'] ?? ''), (string) ($_POST['email'] ?? ''), (string) ($_POST['password'] ?? ''));
+$next     = safe_next_path(input_str($_POST['next'] ?? ''));
+$username = trim(input_str($_POST['username'] ?? ''));
+$email    = trim(input_str($_POST['email'] ?? ''));
+$password = input_str($_POST['password'] ?? '');
+$result   = register_user($username, $email, $password);
 
 if ($result['ok']) {
     // Sign the new user in straight away.
-    attempt_login((string) ($_POST['username'] ?? ''), (string) ($_POST['password'] ?? ''));
-    flash_set('success', 'Welcome to Food Paradise, ' . current_user()['username'] . '! Your account is ready.');
-    redirect($next ?? url('welcome.php'));
+    $login = attempt_login($username, $password);
+    $user  = $login['ok'] ? current_user() : null;
+    if ($user) {
+        flash_set('success', 'Welcome to Food Paradise, ' . $user['username'] . '! Your account is ready.');
+        redirect($next ?? url('welcome.php'));
+    }
+    flash_set('success', 'Your account is ready. Please sign in to continue.');
+    redirect(url('sign.php' . ($next ? '?next=' . urlencode($next) : '')));
 }
 
 $_SESSION['auth_error'] = $result['error'] ?? 'Registration failed. Please try again.';
 $_SESSION['auth_old']   = [
-    'username' => trim((string) ($_POST['username'] ?? '')),
-    'email'    => trim((string) ($_POST['email'] ?? '')),
+    'username' => $username,
+    'email'    => $email,
 ];
 redirect(url('sign.php?mode=signup' . ($next ? '&next=' . urlencode($next) : '')));

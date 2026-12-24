@@ -70,9 +70,17 @@ require __DIR__ . '/includes/header.php';
         <span class="eyebrow">Fresh from the kitchen</span>
         <h2>Latest Recipes</h2>
       </div>
-      <div class="card-grid">
-        <?php foreach ($recent as $r): $recipe = $r; $liked = (bool) $r['liked_by_me']; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
-      </div>
+      <?php if ($recent): ?>
+        <div class="card-grid">
+          <?php foreach ($recent as $r): $recipe = $r; $liked = (bool) $r['liked_by_me']; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
+        </div>
+      <?php else: ?>
+        <div class="empty-state">
+          <span class="empty-state__icon" aria-hidden="true"><i class="fa-solid fa-utensils"></i></span>
+          <h3>No recipes yet</h3>
+          <p>New recipes will appear here as soon as an administrator adds them.</p>
+        </div>
+      <?php endif; ?>
     </section>
 
   </div>

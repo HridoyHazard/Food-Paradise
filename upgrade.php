@@ -53,7 +53,8 @@ header('Content-Type: text/html; charset=utf-8');
  * - Admin creation/promotion additionally requires localhost or CLI.
  * ---------------------------------------------------------------------- */
 $isPrivileged = PHP_SAPI === 'cli' || in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-$hasAdmin = table_exists('users') && (int) db_val("SELECT COUNT(*) FROM users WHERE role = 'admin'") > 0;
+$hasAdmin = table_exists('users') && column_exists('users', 'role')
+    && (int) db_val("SELECT COUNT(*) FROM users WHERE role = 'admin'") > 0;
 
 if ($hasAdmin && PHP_SAPI !== 'cli' && !is_admin()) {
     http_response_code(403);
@@ -350,7 +351,7 @@ if ($adminCount === 0) {
         // (?promote=USERNAME on the web, `php upgrade.php promote=USERNAME` on the CLI).
         // This cannot be triggered by data an attacker influenced (e.g. the public
         // demo accounts), and works even behind a reverse proxy.
-        $promote = trim((string) ($_GET['promote'] ?? ''));
+        $promote = trim(input_str($_GET['promote'] ?? ''));
         if ($promote === '' && PHP_SAPI === 'cli' && !empty($argv[1]) && preg_match('/^promote=(.+)$/i', $argv[1], $m)) {
             $promote = trim($m[1]);
         }
@@ -371,9 +372,17 @@ if ($adminCount === 0) {
             }
             // Default: create a dedicated admin with a random password.
             $password = bin2hex(random_bytes(6)); // hex — safe to embed unescaped
+            $adminUsername = 'admin';
+            $adminEmail    = 'admin@foodparadise.local';
+            if (db_one('SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1', [$adminUsername, $adminEmail])) {
+                // A non-admin account already uses the default name/email.
+                $suffix = bin2hex(random_bytes(3));
+                $adminUsername = 'admin_' . $suffix;
+                $adminEmail    = 'admin_' . $suffix . '@foodparadise.local';
+            }
             db_insert('INSERT INTO users (username, email, password, role, created_at) VALUES (?, ?, ?, "admin", NOW())',
-                ['admin', 'admin@foodparadise.local', password_hash($password, PASSWORD_DEFAULT)]);
-            $step('Created an administrator account: username <strong>admin</strong>, '
+                [$adminUsername, $adminEmail, password_hash($password, PASSWORD_DEFAULT)]);
+            $step('Created an administrator account: username <strong>' . e($adminUsername) . '</strong>, '
                 . 'password <strong>' . $password . '</strong>. '
                 . '<em>Write this down now (it is shown only once) and change it after signing in.</em> '
                 . 'To promote an existing member instead, re-run this page as '

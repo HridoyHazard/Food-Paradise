@@ -43,7 +43,7 @@ require __DIR__ . '/includes/header.php';
   <div class="stat-tile"><div class="stat-tile__icon stat-tile__icon--accent"><i class="fa-regular fa-eye"></i></div>
     <div><b><?= number_format($stats['views']) ?></b><span>Total Views</span></div></div>
   <div class="stat-tile"><div class="stat-tile__icon stat-tile__icon--olive"><i class="fa-solid fa-heart"></i></div>
-    <div><b><?= number_format($stats['likes']) ?></b><span>Likes Given</span></div></div>
+    <div><b><?= number_format($stats['likes']) ?></b><span>Recipe Likes</span></div></div>
   <div class="stat-tile"><div class="stat-tile__icon stat-tile__icon--ink"><i class="fa-solid fa-users"></i></div>
     <div><b><?= number_format($stats['users']) ?></b><span>Members</span></div></div>
 </div>

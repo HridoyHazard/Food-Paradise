@@ -10,11 +10,11 @@ $statuses = ['pending', 'confirmed', 'completed', 'cancelled'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $do = $_POST['do'] ?? '';
-    $id = (int) ($_POST['id'] ?? 0);
+    $do = input_str($_POST['do'] ?? '');
+    $id = (int) input_str($_POST['id'] ?? 0);
 
     if ($do === 'status' && $id > 0) {
-        $status = $_POST['status'] ?? '';
+        $status = input_str($_POST['status'] ?? '');
         if (!in_array($status, $statuses, true)) {
             flash_set('error', 'Please choose a valid booking status.');
             redirect(url('admin/bookings.php'));
@@ -43,11 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 /* ----------------------------- Filters ----------------------------- */
 
-$status = $_GET['status'] ?? 'all';
+$status = input_str($_GET['status'] ?? 'all');
 if ($status !== 'all' && !in_array($status, $statuses, true)) {
     $status = 'all';
 }
-$q = trim($_GET['q'] ?? '');
+$q = trim(input_str($_GET['q'] ?? ''));
 
 $where  = [];
 $params = [];
@@ -64,11 +64,12 @@ $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
 $page      = max(1, (int) ($_GET['page'] ?? 1));
 $perPage   = 25;
-$offset    = ($page - 1) * $perPage;
 $joinSql   = 'FROM service_bookings b
               LEFT JOIN services s ON s.id = b.service_id
               LEFT JOIN users u ON u.id = b.user_id';
 $totalRows = (int) db_val("SELECT COUNT(*) $joinSql $whereSql", $params);
+$page      = min($page, max(1, (int) ceil($totalRows / $perPage)));
+$offset    = ($page - 1) * $perPage;
 $bookings  = db_all(
     "SELECT b.*, s.title AS service_title, s.icon AS service_icon, u.username, u.email
      $joinSql

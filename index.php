@@ -10,9 +10,14 @@ $featured = $ready ? db_all(
      LIMIT 6'
 ) : [];
 $myLikes = [];
-if ($featured && $user = current_user()) {
+if ($featured && ($user = current_user())) {
+    $ids = array_map('intval', array_column($featured, 'id'));
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
     $myLikes = array_map('intval', array_column(
-        db_all('SELECT recipe_id FROM recipe_likes WHERE user_id = ?', [$user['id']]),
+        db_all(
+            "SELECT recipe_id FROM recipe_likes WHERE user_id = ? AND recipe_id IN ($placeholders)",
+            array_merge([$user['id']], $ids)
+        ),
         'recipe_id'
     ));
 }
@@ -177,6 +182,10 @@ require __DIR__ . '/includes/header.php';
 
       <form class="form-card" action="<?= url('contact.php') ?>" method="POST" novalidate>
         <?= csrf_field() ?>
+        <div class="hp-field" aria-hidden="true">
+          <label for="c-website">Website</label>
+          <input type="text" id="c-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
         <div class="form-group">
           <label for="c-name">Full name</label>
           <input type="text" id="c-name" name="name" required maxlength="100" autocomplete="name">

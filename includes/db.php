@@ -20,6 +20,16 @@ function db(): mysqli
             die('Database connection failed. Please check includes/config.php.');
         }
         $conn->set_charset('utf8mb4');
+        // Keep MySQL's NOW() in the same timezone as PHP so stored and
+        // displayed timestamps (bookings, messages, "requested" stamps) agree.
+        try {
+            $offset = (new DateTimeImmutable('now', new DateTimeZone(date_default_timezone_get())))->format('P');
+            if (preg_match('/^[+-]\d{2}:\d{2}$/', $offset)) {
+                $conn->query("SET time_zone = '$offset'");
+            }
+        } catch (Throwable $e) {
+            // Non-fatal: some hosts restrict SET time_zone; fall back to server default.
+        }
     }
     return $conn;
 }

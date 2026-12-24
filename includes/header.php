@@ -6,6 +6,7 @@
 $pageTitle = $pageTitle ?? APP_NAME;
 $bodyClass = $bodyClass ?? '';
 $activeNav = $activeNav ?? '';
+$metaDescription = $metaDescription ?? 'Food Paradise — recipes, articles and food culture from around the world. Learn to cook delicious meals with less stress and more joy.';
 $user = current_user();
 ?>
 <!DOCTYPE html>
@@ -14,14 +15,16 @@ $user = current_user();
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($pageTitle) ?> &middot; <?= e(APP_NAME) ?></title>
-<meta name="description" content="Food Paradise — recipes, articles and food culture from around the world. Learn to cook delicious meals with less stress and more joy.">
+<meta name="description" content="<?= e($metaDescription) ?>">
+<meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+<noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
 <link rel="icon" type="image/png" href="<?= url('img/logo1.png') ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="<?= url('css/style.css') ?>">
+<link rel="stylesheet" href="<?= url('css/style.css?v=2') ?>">
 </head>
 <body class="<?= e($bodyClass) ?>">
 

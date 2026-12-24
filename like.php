@@ -19,7 +19,15 @@ if (!is_logged_in()) {
     exit;
 }
 
-// Same-origin check for the fetch endpoint (CSRF defence; no form token needed here).
+// CSRF defence: require the per-session token rendered in the page <meta>.
+$sentToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? '');
+if (!is_string($sentToken) || $sentToken === '' || !hash_equals(csrf_token(), $sentToken)) {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'Invalid security token']);
+    exit;
+}
+
+// Same-origin check as a second layer (also covers browsers that omit Origin).
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($origin) {
     $parts = parse_url($origin);
@@ -35,8 +43,8 @@ if ($origin) {
     }
 }
 
-$recipeId = (int) ($_POST['recipe_id'] ?? 0);
-if ($recipeId <= 0 || !db_one('SELECT id FROM recipes WHERE id = ?', [$recipeId])) {
+$recipeId = (int) input_str($_POST['recipe_id'] ?? 0);
+if ($recipeId <= 0 || !content_tables_ready() || !db_one('SELECT id FROM recipes WHERE id = ?', [$recipeId])) {
     http_response_code(404);
     echo json_encode(['ok' => false, 'error' => 'Recipe not found']);
     exit;

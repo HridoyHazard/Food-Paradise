@@ -12,13 +12,13 @@ $ready = content_tables_ready();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $do = $_POST['do'] ?? '';
+    $do = input_str($_POST['do'] ?? '');
 
     if ($do === 'update_info') {
         $result = update_user_profile(
             (int) $user['id'],
-            (string) ($_POST['username'] ?? ''),
-            (string) ($_POST['email'] ?? '')
+            input_str($_POST['username'] ?? ''),
+            input_str($_POST['email'] ?? '')
         );
         if ($result['ok']) {
             flash_set('success', 'Your profile details have been updated.');
@@ -29,13 +29,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($do === 'change_password') {
-        $new     = (string) ($_POST['new_password'] ?? '');
-        $confirm = (string) ($_POST['confirm_password'] ?? '');
+        $new     = input_str($_POST['new_password'] ?? '');
+        $confirm = input_str($_POST['confirm_password'] ?? '');
         if ($new !== $confirm) {
             flash_set('error', 'The new password and its confirmation do not match.');
             redirect(url('profile.php#password'));
         }
-        $result = change_user_password((int) $user['id'], (string) ($_POST['current_password'] ?? ''), $new);
+        $result = change_user_password((int) $user['id'], input_str($_POST['current_password'] ?? ''), $new);
         if ($result['ok']) {
             flash_set('success', 'Your password has been changed.');
         } else {
@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($do === 'cancel') {
-        $bookingId = (int) ($_POST['booking_id'] ?? 0);
+        $bookingId = (int) input_str($_POST['booking_id'] ?? 0);
         $result = $ready
             ? cancel_service_booking($bookingId, (int) $user['id'])
             : ['ok' => false, 'error' => 'Booking is not available until the database upgrade has been run.'];
@@ -60,11 +60,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($do === 'reschedule') {
         $result = $ready
             ? reschedule_service_booking(
-                (int) ($_POST['booking_id'] ?? 0),
+                (int) input_str($_POST['booking_id'] ?? 0),
                 (int) $user['id'],
-                trim((string) ($_POST['booking_date'] ?? '')),
-                trim((string) ($_POST['time_slot'] ?? '')),
-                trim((string) ($_POST['notes'] ?? ''))
+                trim(input_str($_POST['booking_date'] ?? '')),
+                trim(input_str($_POST['time_slot'] ?? '')),
+                trim(input_str($_POST['notes'] ?? ''))
             )
             : ['ok' => false, 'error' => 'Booking is not available until the database upgrade has been run.'];
         if ($result['ok']) {
@@ -238,12 +238,12 @@ require __DIR__ . '/includes/header.php';
             </div>
             <div class="form-group">
               <label for="p-new">New password</label>
-              <input type="password" id="p-new" name="new_password" required minlength="8" autocomplete="new-password" aria-describedby="p-new-hint">
+              <input type="password" id="p-new" name="new_password" required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="p-new-hint">
               <p class="form-hint" id="p-new-hint">Use at least 8 characters.</p>
             </div>
             <div class="form-group">
               <label for="p-confirm">Confirm new password</label>
-              <input type="password" id="p-confirm" name="confirm_password" required minlength="8" autocomplete="new-password">
+              <input type="password" id="p-confirm" name="confirm_password" required minlength="8" maxlength="72" autocomplete="new-password">
             </div>
             <button type="submit" class="btn btn--primary btn--block"><i class="fa-solid fa-key" aria-hidden="true"></i> Update Password</button>
           </form>

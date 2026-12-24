@@ -4,7 +4,7 @@
  */
 require __DIR__ . '/includes/bootstrap.php';
 
-$active = trim($_GET['category'] ?? '');
+$active = trim(input_str($_GET['category'] ?? ''));
 if ($active !== '' && !in_array($active, CATEGORIES, true)) {
     $active = '';
 }
@@ -12,7 +12,7 @@ if ($active !== '' && !in_array($active, CATEGORIES, true)) {
 $items = [];
 if (content_tables_ready()) {
     $items = $active !== ''
-        ? db_all('SELECT * FROM gallery_items WHERE category = ? ORDER BY created_at DESC, id DESC', [$active])
+        ? db_all('SELECT * FROM gallery_items WHERE category = ? ORDER BY id ASC', [$active])
         : db_all('SELECT * FROM gallery_items ORDER BY category, id');
 }
 
@@ -50,8 +50,10 @@ require __DIR__ . '/includes/header.php';
       <div class="empty-state">
         <span class="empty-state__icon" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>
         <h3>No photos here yet</h3>
-        <p>No photos in this category yet. Try another category or view the full gallery.</p>
-        <a class="btn btn--ghost" href="<?= url('gallery.php') ?>">View All</a>
+        <p><?= $active !== '' ? 'No photos in this category yet. Try another category or view the full gallery.' : 'No photos have been added to the gallery yet. Please check back soon.' ?></p>
+        <?php if ($active !== ''): ?>
+          <a class="btn btn--ghost" href="<?= url('gallery.php') ?>">View All</a>
+        <?php endif; ?>
       </div>
     <?php endif; ?>
   </div>

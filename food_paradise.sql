@@ -27,11 +27,11 @@ CREATE TABLE `users` (
   UNIQUE KEY `uq_users_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Original seed accounts (legacy MD5 hashes; they are transparently
--- upgraded to modern hashing the first time their owners sign in).
+-- Seed accounts (bcrypt hashes of the original demo password — change these
+-- passwords after first sign-in).
 INSERT INTO `users` (`id`, `username`, `email`, `password`, `role`, `created_at`) VALUES
-(19, 'Ranit', 'ranitdev@gmail.com', '202cb962ac59075b964b07152d234b70', 'user', CURRENT_TIMESTAMP),
-(20, 'Shahadat', 'Shahadat@gmail.com', '202cb962ac59075b964b07152d234b70', 'user', CURRENT_TIMESTAMP);
+(19, 'Ranit', 'ranitdev@gmail.com', '$2y$10$aJzTKAWOZuZQxLPAR9aNmOfQzQVd/NrzLhfXsHRbefribHR03VH26', 'user', CURRENT_TIMESTAMP),
+(20, 'Shahadat', 'Shahadat@gmail.com', '$2y$10$vUTiO5Xaci49i11kyFmB1OEF8/ucrTbkqVPNGg/FyIhcclTXf/uwu', 'user', CURRENT_TIMESTAMP);
 
 -- --------------------------------------------------------
 

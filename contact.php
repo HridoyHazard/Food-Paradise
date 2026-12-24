@@ -10,15 +10,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 csrf_verify();
 
+// Honeypot: real visitors never see or fill the "website" field.
+if (trim(input_str($_POST['website'] ?? '')) !== '') {
+    flash_set('success', 'Thanks for reaching out! Your message has been sent — we usually reply within a day.');
+    redirect(url('index.php#contact'));
+}
+
 if (!content_tables_ready()) {
     flash_set('error', 'The contact form is not available until the database upgrade has been run (open upgrade.php once).');
     redirect(url('index.php#contact'));
 }
 
-$name    = trim((string) ($_POST['name'] ?? ''));
-$email   = trim((string) ($_POST['email'] ?? ''));
-$subject = trim((string) ($_POST['subject'] ?? ''));
-$message = trim((string) ($_POST['message'] ?? ''));
+$name    = trim(input_str($_POST['name'] ?? ''));
+$email   = trim(input_str($_POST['email'] ?? ''));
+$subject = trim(input_str($_POST['subject'] ?? ''));
+$message = trim(input_str($_POST['message'] ?? ''));
 
 if ($name === '' || mb_strlen($name) > 100) {
     flash_set('error', 'Please enter your name (up to 100 characters).');

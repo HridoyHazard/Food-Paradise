@@ -6,7 +6,7 @@ require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
 require_upgraded();
 
-$action = $_GET['action'] ?? 'list';
+$action = input_str($_GET['action'] ?? 'list');
 $id     = (int) ($_GET['id'] ?? 0);
 
 /* ----------------------------- Write actions ----------------------------- */
@@ -14,29 +14,34 @@ $id     = (int) ($_GET['id'] ?? 0);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
 
-    $do = $_POST['do'] ?? '';
+    $do = input_str($_POST['do'] ?? '');
 
     if ($do === 'save') {
-        $title       = trim($_POST['title'] ?? '');
-        $category    = trim($_POST['category'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $ingredients = trim($_POST['ingredients'] ?? '');
-        $steps       = trim($_POST['steps'] ?? '');
-        $videoUrl    = trim($_POST['video_url'] ?? '');
-        $articleUrl  = trim($_POST['article_url'] ?? '');
-        $prepTime    = max(0, (int) ($_POST['prep_time'] ?? 0));
-        $cookTime    = max(0, (int) ($_POST['cook_time'] ?? 0));
-        $servings    = max(0, (int) ($_POST['servings'] ?? 0));
-        $difficulty  = in_array($_POST['difficulty'] ?? '', ['Easy', 'Medium', 'Hard'], true) ? $_POST['difficulty'] : 'Easy';
-        $editId      = (int) ($_POST['id'] ?? 0);
+        $title       = trim(input_str($_POST['title'] ?? ''));
+        $category    = trim(input_str($_POST['category'] ?? ''));
+        $description = trim(input_str($_POST['description'] ?? ''));
+        $ingredients = trim(input_str($_POST['ingredients'] ?? ''));
+        $steps       = trim(input_str($_POST['steps'] ?? ''));
+        $videoUrl    = trim(input_str($_POST['video_url'] ?? ''));
+        $articleUrl  = trim(input_str($_POST['article_url'] ?? ''));
+        $prepTime    = max(0, (int) input_str($_POST['prep_time'] ?? 0));
+        $cookTime    = max(0, (int) input_str($_POST['cook_time'] ?? 0));
+        $servings    = max(0, (int) input_str($_POST['servings'] ?? 0));
+        $difficultyRaw = input_str($_POST['difficulty'] ?? '');
+        $difficulty  = in_array($difficultyRaw, ['Easy', 'Medium', 'Hard'], true) ? $difficultyRaw : 'Easy';
+        $editId      = (int) input_str($_POST['id'] ?? 0);
 
         // Failed validation: remember what the admin typed and return to the form.
         $fail = function (string $message) use ($editId): void {
-            form_stash_set('admin_recipe', array_intersect_key($_POST, [
-                'title' => 1, 'category' => 1, 'description' => 1, 'ingredients' => 1, 'steps' => 1,
-                'video_url' => 1, 'article_url' => 1, 'prep_time' => 1, 'cook_time' => 1,
-                'servings' => 1, 'difficulty' => 1,
-            ]));
+            $stash = [];
+            foreach ([
+                'title', 'category', 'description', 'ingredients', 'steps',
+                'video_url', 'article_url', 'prep_time', 'cook_time',
+                'servings', 'difficulty',
+            ] as $key) {
+                $stash[$key] = input_str($_POST[$key] ?? '');
+            }
+            form_stash_set('admin_recipe', $stash);
             flash_set('error', $message);
             redirect($editId > 0
                 ? url('admin/recipes.php?action=edit&id=' . $editId)
@@ -56,8 +61,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $fail('Please keep the ingredients and preparation steps under 5000 characters each.');
         }
         foreach (['video_url' => $videoUrl, 'article_url' => $articleUrl] as $label => $u) {
-            if ($u !== '' && !filter_var($u, FILTER_VALIDATE_URL)) {
-                $fail('Please provide a valid URL for the ' . str_replace('_', ' ', $label) . '.');
+            if ($u !== '' && (!filter_var($u, FILTER_VALIDATE_URL) || safe_url($u) === '')) {
+                $fail('Please provide a valid http(s) URL for the ' . str_replace('_', ' ', $label) . '.');
+            }
+        }
+
+        $existing = null;
+        if ($editId > 0) {
+            $existing = db_one('SELECT image FROM recipes WHERE id = ?', [$editId]);
+            if (!$existing) {
+                flash_set('error', 'That recipe no longer exists.');
+                redirect(url('admin/recipes.php'));
             }
         }
 
@@ -67,11 +81,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($editId > 0) { // ---- update ----
-            $existing = db_one('SELECT image FROM recipes WHERE id = ?', [$editId]);
-            if (!$existing) {
-                flash_set('error', 'That recipe no longer exists.');
-                redirect(url('admin/recipes.php'));
-            }
             $image = $upload['filename'] ?? $existing['image'];
             db_exec(
                 'UPDATE recipes SET title = ?, category = ?, description = ?, ingredients = ?, steps = ?,
@@ -108,11 +117,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($do === 'delete') {
-        $deleteId = (int) ($_POST['id'] ?? 0);
+        $deleteId = (int) input_str($_POST['id'] ?? 0);
         $existing = db_one('SELECT image FROM recipes WHERE id = ?', [$deleteId]);
         if ($existing) {
-            db_exec('DELETE FROM recipes WHERE id = ?', [$deleteId]);
-            db_exec('DELETE FROM recipe_likes WHERE recipe_id = ?', [$deleteId]);
+            db()->begin_transaction();
+            try {
+                db_exec('DELETE FROM recipe_likes WHERE recipe_id = ?', [$deleteId]);
+                db_exec('DELETE FROM recipes WHERE id = ?', [$deleteId]);
+                db()->commit();
+            } catch (Throwable $e) {
+                db()->rollback();
+                throw $e;
+            }
             delete_uploaded_image($existing['image']);
             flash_set('success', 'Recipe deleted.');
         } else {
@@ -141,14 +157,15 @@ $form = ($action === 'new' || $editing)
     : [];
 
 // Optional search + pagination on the list.
-$q         = trim($_GET['q'] ?? '');
+$q         = trim(input_str($_GET['q'] ?? ''));
 $page      = max(1, (int) ($_GET['page'] ?? 1));
 $perPage   = 20;
 $like      = $q !== '' ? '%' . like_escape($q) . '%' : null;
 $whereSql  = $like !== null ? "WHERE r.title LIKE ? ESCAPE '!' OR r.category LIKE ? ESCAPE '!'" : '';
 $countP    = $like !== null ? [$like, $like] : [];
-$offset    = ($page - 1) * $perPage;
 $totalRows = (int) db_val("SELECT COUNT(*) FROM recipes r $whereSql", $countP);
+$page      = min($page, max(1, (int) ceil($totalRows / $perPage)));
+$offset    = ($page - 1) * $perPage;
 $recipes   = db_all(
     "SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
      FROM recipes r $whereSql ORDER BY r.created_at DESC LIMIT $perPage OFFSET $offset",

@@ -21,6 +21,7 @@ $unread          = (int) ($adminBadges['unread'] ?? 0);
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($pageTitle) ?> &middot; Admin &middot; <?= e(APP_NAME) ?></title>
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="<?= url('img/logo1.png') ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,17 +45,17 @@ $unread          = (int) ($adminBadges['unread'] ?? 0);
     <p class="admin-sidebar__role"><i class="fa-solid fa-shield-halved"></i> Administrator</p>
 
     <nav class="admin-nav">
-      <a href="<?= url('admin/index.php') ?>"    class="<?= $active === 'dashboard' ? 'is-active' : '' ?>"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
-      <a href="<?= url('admin/recipes.php') ?>"  class="<?= $active === 'recipes'  ? 'is-active' : '' ?>"><i class="fa-solid fa-bowl-food"></i> Recipes</a>
-      <a href="<?= url('admin/gallery.php') ?>"  class="<?= $active === 'gallery'  ? 'is-active' : '' ?>"><i class="fa-solid fa-camera"></i> Gallery</a>
-      <a href="<?= url('admin/services.php') ?>" class="<?= $active === 'services' ? 'is-active' : '' ?>"><i class="fa-solid fa-bell-concierge"></i> Services</a>
-      <a href="<?= url('admin/bookings.php') ?>" class="<?= $active === 'bookings' ? 'is-active' : '' ?>"><i class="fa-regular fa-calendar-check"></i> Bookings
+      <a href="<?= url('admin/index.php') ?>"    class="<?= $active === 'dashboard' ? 'is-active' : '' ?>"<?= $active === 'dashboard' ? ' aria-current="page"' : '' ?>><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
+      <a href="<?= url('admin/recipes.php') ?>"  class="<?= $active === 'recipes'  ? 'is-active' : '' ?>"<?= $active === 'recipes' ? ' aria-current="page"' : '' ?>><i class="fa-solid fa-bowl-food"></i> Recipes</a>
+      <a href="<?= url('admin/gallery.php') ?>"  class="<?= $active === 'gallery'  ? 'is-active' : '' ?>"<?= $active === 'gallery' ? ' aria-current="page"' : '' ?>><i class="fa-solid fa-camera"></i> Gallery</a>
+      <a href="<?= url('admin/services.php') ?>" class="<?= $active === 'services' ? 'is-active' : '' ?>"<?= $active === 'services' ? ' aria-current="page"' : '' ?>><i class="fa-solid fa-bell-concierge"></i> Services</a>
+      <a href="<?= url('admin/bookings.php') ?>" class="<?= $active === 'bookings' ? 'is-active' : '' ?>"<?= $active === 'bookings' ? ' aria-current="page"' : '' ?>><i class="fa-regular fa-calendar-check"></i> Bookings
         <?php if ($pendingBookings): ?><span class="admin-nav__badge"><?= $pendingBookings > 99 ? '99+' : $pendingBookings ?></span><?php endif; ?>
       </a>
-      <a href="<?= url('admin/messages.php') ?>" class="<?= $active === 'messages' ? 'is-active' : '' ?>"><i class="fa-solid fa-envelope"></i> Messages
+      <a href="<?= url('admin/messages.php') ?>" class="<?= $active === 'messages' ? 'is-active' : '' ?>"<?= $active === 'messages' ? ' aria-current="page"' : '' ?>><i class="fa-solid fa-envelope"></i> Messages
         <?php if ($unread): ?><span class="admin-nav__badge"><?= $unread > 99 ? '99+' : $unread ?></span><?php endif; ?>
       </a>
-      <a href="<?= url('admin/users.php') ?>"    class="<?= $active === 'users'    ? 'is-active' : '' ?>"><i class="fa-solid fa-users"></i> Users</a>
+      <a href="<?= url('admin/users.php') ?>"    class="<?= $active === 'users'    ? 'is-active' : '' ?>"<?= $active === 'users' ? ' aria-current="page"' : '' ?>><i class="fa-solid fa-users"></i> Users</a>
     </nav>
 
     <div class="admin-sidebar__footer">

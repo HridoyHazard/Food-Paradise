@@ -8,8 +8,8 @@ require_upgraded();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $do = $_POST['do'] ?? '';
-    $id = (int) ($_POST['id'] ?? 0);
+    $do = input_str($_POST['do'] ?? '');
+    $id = (int) input_str($_POST['id'] ?? 0);
 
     if ($do === 'read' && $id > 0) {
         if (db_one('SELECT id FROM contact_messages WHERE id = ?', [$id])) {
@@ -41,8 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $page          = max(1, (int) ($_GET['page'] ?? 1));
 $perPage       = 25;
-$offset        = ($page - 1) * $perPage;
 $totalMessages = (int) db_val('SELECT COUNT(*) FROM contact_messages');
+$page          = min($page, max(1, (int) ceil($totalMessages / $perPage)));
+$offset        = ($page - 1) * $perPage;
 $messages      = db_all("SELECT * FROM contact_messages ORDER BY is_read ASC, created_at DESC LIMIT $perPage OFFSET $offset");
 $unread        = (int) db_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0');
 

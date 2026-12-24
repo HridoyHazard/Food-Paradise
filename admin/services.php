@@ -7,32 +7,37 @@ require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
 require_upgraded();
 
-$action = $_GET['action'] ?? 'list';
+$action = input_str($_GET['action'] ?? 'list');
 $id     = (int) ($_GET['id'] ?? 0);
 
 /* ----------------------------- Write actions ----------------------------- */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $do = $_POST['do'] ?? '';
+    $do = input_str($_POST['do'] ?? '');
 
     if ($do === 'save') {
-        $title       = trim($_POST['title'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $provider    = trim($_POST['provider'] ?? '');
-        $priceRaw    = trim($_POST['price'] ?? '0');
-        $duration    = trim($_POST['duration'] ?? '');
-        $payment     = trim($_POST['payment_method'] ?? '');
-        $icon        = $_POST['icon'] ?? 'fa-bell-concierge';
+        $title       = trim(input_str($_POST['title'] ?? ''));
+        $description = trim(input_str($_POST['description'] ?? ''));
+        $provider    = trim(input_str($_POST['provider'] ?? ''));
+        $priceRaw    = trim(input_str($_POST['price'] ?? '0'));
+        $duration    = trim(input_str($_POST['duration'] ?? ''));
+        $payment     = trim(input_str($_POST['payment_method'] ?? ''));
+        $icon        = input_str($_POST['icon'] ?? 'fa-bell-concierge');
         $isActive    = isset($_POST['is_active']) ? 1 : 0;
-        $editId      = (int) ($_POST['id'] ?? 0);
+        $editId      = (int) input_str($_POST['id'] ?? 0);
 
         // Failed validation: remember what the admin typed and return to the form.
         $fail = function (string $message) use ($editId): void {
-            form_stash_set('admin_service', array_intersect_key($_POST, [
-                'title' => 1, 'description' => 1, 'provider' => 1, 'price' => 1,
-                'duration' => 1, 'payment_method' => 1, 'icon' => 1,
-            ]) + ['is_active' => isset($_POST['is_active']) ? 1 : 0]);
+            $stash = [];
+            foreach ([
+                'title', 'description', 'provider', 'price',
+                'duration', 'payment_method', 'icon',
+            ] as $key) {
+                $stash[$key] = input_str($_POST[$key] ?? '');
+            }
+            $stash['is_active'] = isset($_POST['is_active']) ? 1 : 0;
+            form_stash_set('admin_service', $stash);
             flash_set('error', $message);
             redirect($editId > 0
                 ? url('admin/services.php?action=edit&id=' . $editId)
@@ -59,6 +64,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $icon = 'fa-bell-concierge';
         }
 
+        $existing = null;
+        if ($editId > 0) {
+            $existing = db_one('SELECT id, image FROM services WHERE id = ?', [$editId]);
+            if (!$existing) {
+                flash_set('error', 'That service no longer exists.');
+                redirect(url('admin/services.php'));
+            }
+        }
+
         $upload = handle_image_upload('image');
         if (!$upload['ok']) {
             $fail($upload['error']);
@@ -66,11 +80,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $removeImage = !empty($_POST['remove_image']);
 
         if ($editId > 0) { // ---- update ----
-            $existing = db_one('SELECT id, image FROM services WHERE id = ?', [$editId]);
-            if (!$existing) {
-                flash_set('error', 'That service no longer exists.');
-                redirect(url('admin/services.php'));
-            }
             $image = $upload['filename'] ?? $existing['image'];
             if ($removeImage && !$upload['filename']) {
                 $image = '';
@@ -96,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($do === 'toggle') {
-        $toggleId = (int) ($_POST['id'] ?? 0);
+        $toggleId = (int) input_str($_POST['id'] ?? 0);
         if (db_one('SELECT id FROM services WHERE id = ?', [$toggleId])) {
             db_exec('UPDATE services SET is_active = IF(is_active = 1, 0, 1), updated_at = NOW() WHERE id = ?', [$toggleId]);
             flash_set('success', 'Service visibility updated.');
@@ -107,11 +116,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($do === 'delete') {
-        $deleteId = (int) ($_POST['id'] ?? 0);
+        $deleteId = (int) input_str($_POST['id'] ?? 0);
         $existing = db_one('SELECT id, image FROM services WHERE id = ?', [$deleteId]);
         if ($existing) {
-            db_exec('DELETE FROM service_bookings WHERE service_id = ?', [$deleteId]);
-            db_exec('DELETE FROM services WHERE id = ?', [$deleteId]);
+            db()->begin_transaction();
+            try {
+                db_exec('DELETE FROM service_bookings WHERE service_id = ?', [$deleteId]);
+                db_exec('DELETE FROM services WHERE id = ?', [$deleteId]);
+                db()->commit();
+            } catch (Throwable $e) {
+                db()->rollback();
+                throw $e;
+            }
             delete_uploaded_image($existing['image']);
             flash_set('success', 'Service and its bookings removed.');
         } else {
@@ -134,7 +150,7 @@ if ($action === 'edit') {
     }
 }
 
-$q = trim($_GET['q'] ?? '');
+$q = trim(input_str($_GET['q'] ?? ''));
 
 // Re-fill the form with the admin's last submitted values after a failed save.
 $form = ($action === 'new' || $editing)
@@ -146,8 +162,9 @@ $perPage   = 20;
 $like      = $q !== '' ? '%' . like_escape($q) . '%' : null;
 $whereSql  = $like !== null ? "WHERE s.title LIKE ? ESCAPE '!' OR s.provider LIKE ? ESCAPE '!' OR s.description LIKE ? ESCAPE '!'" : '';
 $countP    = $like !== null ? [$like, $like, $like] : [];
-$offset    = ($page - 1) * $perPage;
 $totalRows = (int) db_val("SELECT COUNT(*) FROM services s $whereSql", $countP);
+$page      = min($page, max(1, (int) ceil($totalRows / $perPage)));
+$offset    = ($page - 1) * $perPage;
 $services  = db_all(
     "SELECT s.*, (SELECT COUNT(*) FROM service_bookings b WHERE b.service_id = s.id) AS booking_count
      FROM services s $whereSql ORDER BY s.id ASC LIMIT $perPage OFFSET $offset",

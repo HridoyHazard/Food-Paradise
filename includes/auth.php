@@ -4,7 +4,9 @@
  */
 
 if (session_status() === PHP_SESSION_NONE) {
-    // Harden the session cookie.
+    // Harden the session: reject uninitialised IDs and only use cookies.
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
     session_set_cookie_params([
         'httponly' => true,
         'samesite' => 'Lax',
@@ -20,7 +22,9 @@ function current_user(): ?array
         return null;
     }
     static $user = null;
-    if ($user === null) {
+    static $loaded = false;
+    if (!$loaded) {
+        $loaded = true;
         try {
             $user = db_one('SELECT id, username, email, role, created_at FROM users WHERE id = ?', [$_SESSION['user_id']]);
         } catch (Throwable $e) {
@@ -88,18 +92,34 @@ function attempt_login(string $identity, string $password): array
     if ($identity === '' || $password === '') {
         return ['ok' => false, 'error' => 'Please fill in both fields.'];
     }
+
+    // Simple per-session brute-force throttle (5 failures -> 15 minute pause).
+    if ((int) ($_SESSION['login_locked_until'] ?? 0) > time()) {
+        return ['ok' => false, 'error' => 'Too many failed sign-in attempts. Please wait a few minutes and try again.'];
+    }
+    $fail = function (string $error): array {
+        $_SESSION['login_fail_count'] = (int) ($_SESSION['login_fail_count'] ?? 0) + 1;
+        if ($_SESSION['login_fail_count'] >= 5) {
+            $_SESSION['login_fail_count'] = 0;
+            $_SESSION['login_locked_until'] = time() + 900;
+            return ['ok' => false, 'error' => 'Too many failed sign-in attempts. Please wait 15 minutes and try again.'];
+        }
+        return ['ok' => false, 'error' => $error];
+    };
+
     $user = db_one('SELECT id, username, password FROM users WHERE username = ? OR email = ? LIMIT 1', [$identity, $identity]);
 
     if (!$user || !password_verify($password, $user['password'])) {
         // Legacy MD5 fallback (passwords stored before this overhaul).
-        if ($user && preg_match('/^[0-9a-f]{32}$/i', $user['password']) && hash_equals($user['password'], md5($password))) {
+        if ($user && preg_match('/^[0-9a-f]{32}$/i', $user['password']) && hash_equals(strtolower($user['password']), md5($password))) {
             $newHash = password_hash($password, PASSWORD_DEFAULT);
             db_exec('UPDATE users SET password = ? WHERE id = ?', [$newHash, $user['id']]);
         } else {
-            return ['ok' => false, 'error' => 'Incorrect username/email or password.'];
+            return $fail('Incorrect username/email or password.');
         }
     }
 
+    unset($_SESSION['login_fail_count'], $_SESSION['login_locked_until']);
     session_regenerate_id(true); // prevent session fixation
     $_SESSION['user_id'] = (int) $user['id'];
     return ['ok' => true];
@@ -122,6 +142,9 @@ function register_user(string $username, string $email, string $password): array
     }
     if (strlen($password) < 8) {
         return ['ok' => false, 'error' => 'Password must be at least 8 characters.'];
+    }
+    if (strlen($password) > 72) {
+        return ['ok' => false, 'error' => 'Password must be 72 characters or fewer.'];
     }
     if (db_one('SELECT id FROM users WHERE email = ? LIMIT 1', [$email])) {
         return ['ok' => false, 'error' => 'That email is already registered.'];
@@ -192,7 +215,7 @@ function change_user_password(int $userId, string $current, string $new): array
     }
 
     $valid = password_verify($current, $row['password']);
-    if (!$valid && preg_match('/^[0-9a-f]{32}$/i', $row['password']) && hash_equals($row['password'], md5($current))) {
+    if (!$valid && preg_match('/^[0-9a-f]{32}$/i', $row['password']) && hash_equals(strtolower($row['password']), md5($current))) {
         $valid = true; // legacy MD5 hash
     }
     if (!$valid) {
@@ -200,6 +223,9 @@ function change_user_password(int $userId, string $current, string $new): array
     }
     if (strlen($new) < 8) {
         return ['ok' => false, 'error' => 'New password must be at least 8 characters.'];
+    }
+    if (strlen($new) > 72) {
+        return ['ok' => false, 'error' => 'New password must be 72 characters or fewer.'];
     }
 
     db_exec('UPDATE users SET password = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $userId]);
@@ -212,7 +238,14 @@ function logout_user(): void
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $p = session_get_cookie_params();
-        setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $p['path'],
+            'domain'   => $p['domain'],
+            'secure'   => $p['secure'],
+            'httponly' => $p['httponly'],
+            'samesite' => $p['samesite'] ?? 'Lax',
+        ]);
     }
     session_destroy();
 }

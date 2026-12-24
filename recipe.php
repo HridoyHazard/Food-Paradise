@@ -4,7 +4,7 @@
  */
 require __DIR__ . '/includes/bootstrap.php';
 
-$id = (int) ($_GET['id'] ?? 0);
+$id = (int) input_str($_GET['id'] ?? 0);
 if ($id <= 0 || !content_tables_ready()) {
     http_response_code(404);
     flash_set('error', 'Recipe not found.');
@@ -50,6 +50,7 @@ if ($related && $user) {
 }
 
 $pageTitle = $recipe['title'];
+$metaDescription = excerpt((string) ($recipe['description'] ?? ''), 30);
 $activeNav = 'recipes';
 require __DIR__ . '/includes/header.php';
 ?>

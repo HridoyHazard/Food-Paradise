@@ -9,6 +9,15 @@ function e($value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Coerce a request value to a string. Non-scalar input (e.g. `?q[]=x`) becomes
+ * an empty string instead of triggering a TypeError/warning deeper in the code.
+ */
+function input_str($value): string
+{
+    return is_scalar($value) ? (string) $value : '';
+}
+
 /** Send a Location header and stop. */
 function redirect(string $path): void
 {
@@ -74,7 +83,12 @@ function excerpt(string $text, int $words = 24): string
 /** Convert multi-line text (ingredients / steps) into an <ul>/<ol> list. */
 function lines_to_list(string $text, bool $ordered = false): string
 {
-    $items = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $text)));
+    $items = array_filter(
+        array_map('trim', preg_split('/\r\n|\r|\n/', $text)),
+        static function ($item) {
+            return $item !== '';
+        }
+    );
     if (!$items) {
         return '<p class="muted">Not provided yet.</p>';
     }
@@ -93,6 +107,7 @@ function paginate(int $total, int $perPage, int $page): string
     if ($pages <= 1) {
         return '';
     }
+    $page = max(1, min($page, $pages));
     // Keep current filters in pagination links.
     $qs = $_GET;
     unset($qs['page']);
@@ -103,17 +118,30 @@ function paginate(int $total, int $perPage, int $page): string
 
     $html = '<nav class="pagination" aria-label="Pagination">';
     $html .= $page > 1
-        ? '<a class="pagination__btn" href="' . e($make($page - 1)) . '">&larr; Prev</a>'
+        ? '<a class="pagination__btn" href="' . e($make($page - 1)) . '" rel="prev">&larr; Prev</a>'
         : '<span class="pagination__btn is-disabled">&larr; Prev</span>';
 
-    for ($i = 1; $i <= $pages; $i++) {
+    // Show first, last and a small window around the current page so the
+    // control stays compact even with hundreds of pages.
+    $shown = [1, $pages];
+    for ($i = max(2, $page - 1); $i <= min($pages - 1, $page + 1); $i++) {
+        $shown[] = $i;
+    }
+    $shown = array_values(array_unique($shown));
+    sort($shown);
+    $previous = 0;
+    foreach ($shown as $i) {
+        if ($previous && $i - $previous > 1) {
+            $html .= '<span class="pagination__btn is-disabled" aria-hidden="true">&hellip;</span>';
+        }
         $html .= $i === $page
             ? '<span class="pagination__btn is-active" aria-current="page">' . $i . '</span>'
-            : '<a class="pagination__btn" href="' . e($make($i)) . '">' . $i . '</a>';
+            : '<a class="pagination__btn" href="' . e($make($i)) . '" aria-label="Page ' . $i . '">' . $i . '</a>';
+        $previous = $i;
     }
 
     $html .= $page < $pages
-        ? '<a class="pagination__btn" href="' . e($make($page + 1)) . '">Next &rarr;</a>'
+        ? '<a class="pagination__btn" href="' . e($make($page + 1)) . '" rel="next">Next &rarr;</a>'
         : '<span class="pagination__btn is-disabled">Next &rarr;</span>';
     return $html . '</nav>';
 }
@@ -275,14 +303,17 @@ function reschedule_service_booking(int $bookingId, int $userId, string $date, s
             return ['ok' => false, 'error' => 'You already have another booking for this service in that time slot.'];
         }
 
-        db_exec(
+        $changed = db_exec(
             "UPDATE service_bookings
              SET booking_date = ?, time_slot = ?, notes = ?, status = 'pending',
                  rescheduled_at = NOW(), updated_at = NOW()
-             WHERE id = ? AND user_id = ?",
+             WHERE id = ? AND user_id = ? AND status IN ('pending', 'confirmed')",
             [$date, $slot, $notes, $bookingId, $userId]
         );
         db()->commit();
+        if ($changed === 0) {
+            return ['ok' => false, 'error' => 'That booking is no longer pending or confirmed.'];
+        }
     } catch (Throwable $e) {
         db()->rollback();
         throw $e;
@@ -312,9 +343,12 @@ function format_price($amount): string
  * Validate an optional post-login redirect target.
  * Only same-site relative paths are accepted (prevents open redirects).
  */
-function safe_next_path(?string $next): ?string
+function safe_next_path($next): ?string
 {
-    $next = trim((string) $next);
+    if (!is_string($next)) {
+        return null;
+    }
+    $next = trim($next);
     if ($next === '' || strlen($next) > 500) {
         return null;
     }
@@ -338,6 +372,9 @@ function safe_next_path(?string $next): ?string
  */
 function safe_url(?string $url): string
 {
+    // Strip control characters (browsers ignore them when parsing URLs, which
+    // could otherwise let "java\tscript:" slip past the scheme check).
+    $url = preg_replace('/[\x00-\x1F\x7F]/', '', (string) $url);
     $url = trim((string) $url);
     if ($url === '') {
         return '';
@@ -362,7 +399,7 @@ function image_url(?string $image): string
         return url('img/p1.jpg'); // sensible fallback
     }
     // Uploads are stored as bare filenames.
-    if (preg_match('#^[\w.\-]+$#', $image)) {
+    if (preg_match('#^[A-Za-z0-9][A-Za-z0-9._\-]*$#', $image)) {
         return url(UPLOAD_URL . '/' . $image);
     }
     // Legacy / seeded paths such as "img/biryani1.jpg".

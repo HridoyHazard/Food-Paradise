@@ -6,23 +6,26 @@ require dirname(__DIR__) . '/includes/bootstrap.php';
 require_admin();
 require_upgraded();
 
-$action = $_GET['action'] ?? 'list';
+$action = input_str($_GET['action'] ?? 'list');
 $id     = (int) ($_GET['id'] ?? 0);
 
 /* ----------------------------- Write actions ----------------------------- */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $do = $_POST['do'] ?? '';
+    $do = input_str($_POST['do'] ?? '');
 
     if ($do === 'save') {
-        $title    = trim($_POST['title'] ?? '');
-        $category = trim($_POST['category'] ?? '');
-        $editId   = (int) ($_POST['id'] ?? 0);
+        $title    = trim(input_str($_POST['title'] ?? ''));
+        $category = trim(input_str($_POST['category'] ?? ''));
+        $editId   = (int) input_str($_POST['id'] ?? 0);
 
         // Failed validation: remember what the admin typed and return to the form.
         $fail = function (string $message) use ($editId): void {
-            form_stash_set('admin_gallery', array_intersect_key($_POST, ['title' => 1, 'category' => 1]));
+            form_stash_set('admin_gallery', [
+                'title'    => input_str($_POST['title'] ?? ''),
+                'category' => input_str($_POST['category'] ?? ''),
+            ]);
             flash_set('error', $message);
             redirect($editId > 0
                 ? url('admin/gallery.php?action=edit&id=' . $editId)
@@ -36,17 +39,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $fail('Please choose a valid category.');
         }
 
-        $upload = handle_image_upload('image');
-        if (!$upload['ok']) {
-            $fail($upload['error']);
-        }
-
+        $existing = null;
         if ($editId > 0) {
             $existing = db_one('SELECT image FROM gallery_items WHERE id = ?', [$editId]);
             if (!$existing) {
                 flash_set('error', 'That photo no longer exists.');
                 redirect(url('admin/gallery.php'));
             }
+        }
+
+        $upload = handle_image_upload('image');
+        if (!$upload['ok']) {
+            $fail($upload['error']);
+        }
+
+        if ($editId > 0) {
             $image = $upload['filename'] ?? $existing['image'];
             db_exec('UPDATE gallery_items SET title = ?, category = ?, image = ? WHERE id = ?',
                 [$title, $category, $image, $editId]);
@@ -66,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($do === 'delete') {
-        $deleteId = (int) ($_POST['id'] ?? 0);
+        $deleteId = (int) input_str($_POST['id'] ?? 0);
         $existing = db_one('SELECT image FROM gallery_items WHERE id = ?', [$deleteId]);
         if ($existing) {
             db_exec('DELETE FROM gallery_items WHERE id = ?', [$deleteId]);
@@ -157,10 +164,10 @@ require __DIR__ . '/includes/header.php';
     <div class="gallery-grid">
       <?php foreach ($items as $item): ?>
         <div style="position:relative;">
-          <button class="gallery-item" type="button" title="Preview" style="cursor:default;">
+          <div class="gallery-item" style="cursor:default;">
             <img src="<?= e(image_url($item['image'])) ?>" alt="<?= e($item['title']) ?>" loading="lazy">
             <span class="gallery-item__tag"><?= e($item['category']) ?></span>
-          </button>
+          </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.5rem .2rem 0;">
             <small class="muted"><?= e($item['title']) ?></small>
             <span style="display:flex;gap:.4rem;">

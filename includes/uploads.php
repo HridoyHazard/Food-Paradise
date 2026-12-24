@@ -29,6 +29,9 @@ function handle_image_upload(string $field): array
         return ['ok' => true, 'filename' => null]; // nothing uploaded — not an error
     }
     $file = $_FILES[$field];
+    if (!is_array($file) || !is_string($file['name'] ?? null) || !is_string($file['tmp_name'] ?? null)) {
+        return ['ok' => false, 'error' => 'Invalid upload.'];
+    }
 
     if ($file['error'] !== UPLOAD_ERR_OK) {
         return ['ok' => false, 'error' => 'Upload failed (error code ' . (int) $file['error'] . ').'];
@@ -60,8 +63,8 @@ function handle_image_upload(string $field): array
         return ['ok' => false, 'error' => 'Image dimensions exceed 4000×4000.'];
     }
 
-    if (!is_dir(UPLOAD_DIR)) {
-        mkdir(UPLOAD_DIR, 0755, true);
+    if (!is_dir(UPLOAD_DIR) && !@mkdir(UPLOAD_DIR, 0755, true) && !is_dir(UPLOAD_DIR)) {
+        return ['ok' => false, 'error' => 'The uploads folder could not be created.'];
     }
 
     $filename = bin2hex(random_bytes(16)) . '.' . $ext;
@@ -106,7 +109,7 @@ function handle_image_upload(string $field): array
 function delete_uploaded_image(?string $filename): void
 {
     $filename = trim((string) $filename);
-    if ($filename !== '' && preg_match('#^[\w.\-]+$#', $filename)) {
+    if ($filename !== '' && preg_match('#^[A-Za-z0-9][A-Za-z0-9._\-]*$#', $filename)) {
         $path = UPLOAD_DIR . DIRECTORY_SEPARATOR . $filename;
         if (is_file($path)) {
             @unlink($path);
