@@ -10,3 +10,8 @@ uploads/*
 Thumbs.db
 .DS_Store
 *.log
+
+# Deployment archives can contain local config and must never be committed
+*.zip
+*.tar.gz
+*.tgz

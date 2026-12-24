@@ -17,7 +17,7 @@ function db(): mysqli
         } catch (mysqli_sql_exception $e) {
             http_response_code(500);
             error_log('DB connection failed: ' . $e->getMessage());
-            die('Database connection failed. Please check includes/config.php.');
+            die('Database connection failed. Please verify the database service is running and the credentials in includes/config.local.php or the FP_DB_* environment variables are correct.');
         }
         $conn->set_charset('utf8mb4');
         // Keep MySQL's NOW() in the same timezone as PHP so stored and

@@ -107,6 +107,12 @@ Fresh installs no longer seed demo accounts with known passwords — `upgrade.ph
 
 > ⚠️ Change the passwords of any account created before this overhaul — they used weak unsalted MD5 hashing. Signing in once upgrades the stored hash automatically, but the old passwords themselves should still be replaced.
 
+### Troubleshooting: "Database connection failed"
+- Locally, make sure MySQL is running in XAMPP/WAMP and that `food_paradise` exists.
+- On InfinityFree, copy the exact **MySQL Hostname**, username, password and database name from the client area into `includes/config.local.php` (or the `FP_DB_*` environment variables). The database host is not your website domain.
+- InfinityFree SQL hostnames can change between aliases such as `sql210.infinityfree.com` and `sql210.epizy.com`. If the old hostname does not resolve, use the hostname currently shown in the control panel.
+- Never upload `Food-Paradise.zip` or any deployment archive into the public web root — it can contain `includes/config.local.php`. The root `.htaccess` blocks archive extensions as a safety net, and `*.zip` is git-ignored.
+
 ## Project Structure
 
 ```

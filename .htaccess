@@ -8,7 +8,7 @@ DirectoryIndex index.php index.html
     RewriteRule ^(?:includes|source|tcpdf|tools|\.git)(?:/|$) - [F,L]
 </IfModule>
 
-<FilesMatch "\.(sql|md|log|ini|lock|json|sh|bat|bak|dist|yml|yaml)$">
+<FilesMatch "\.(sql|md|log|ini|lock|json|sh|bat|bak|dist|yml|yaml|zip|tar|gz|tgz|env)$">
     Require all denied
 </FilesMatch>
 
