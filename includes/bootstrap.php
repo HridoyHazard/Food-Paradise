@@ -8,6 +8,9 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0'); // never leak errors to visitors; check the PHP log
 ini_set('log_errors', '1');
 date_default_timezone_set('Asia/Dhaka');
+if (function_exists('header_remove')) {
+    header_remove('X-Powered-By');
+}
 
 // Baseline security headers for every response (skipped on CLI and once
 // output has already started, e.g. when a streaming library takes over).
@@ -16,13 +19,19 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('X-Permitted-Cross-Domain-Policies: none');
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
     header(
         "Content-Security-Policy: default-src 'self'; "
         . "img-src 'self' data:; "
-        . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
-        . "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
-        . "script-src 'self' 'unsafe-inline'; "
+        . "style-src 'self'; "
+        . "font-src 'self' data:; "
+        . "script-src 'self'; "
         . "connect-src 'self'; media-src 'self'; "
+        . "object-src 'none'; worker-src 'self'; manifest-src 'self'; "
         . "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     );
 }

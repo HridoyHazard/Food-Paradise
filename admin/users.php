@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $q = trim(input_str($_GET['q'] ?? ''));
-$page = max(1, (int) ($_GET['page'] ?? 1));
+$page = max(1, (int) input_str($_GET['page'] ?? 1));
 $perPage = 20;
 $baseSelect = 'SELECT u.id, u.username, u.email, u.role, u.created_at,
                       (SELECT COUNT(*) FROM recipe_likes l WHERE l.user_id = u.id) AS like_count
@@ -72,7 +72,7 @@ require __DIR__ . '/includes/header.php';
 <div class="panel">
   <div class="panel__head">
     <h2>Members (<?= $totalRows ?>)</h2>
-    <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
+    <form method="GET" class="search-box search-box--admin" role="search">
       <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
       <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search users…" aria-label="Search users">
     </form>
@@ -90,15 +90,15 @@ require __DIR__ . '/includes/header.php';
           <td><?= e($u['username']) ?><?= (int) $u['id'] === (int) $me['id'] ? ' <span class="muted">(you)</span>' : '' ?></td>
           <td><?= e($u['email']) ?></td>
           <td>
-            <?php if ($u['role'] === 'admin'): ?><span class="pill is-active" style="font-size:.75rem;">Admin</span>
-            <?php else: ?><span class="pill" style="font-size:.75rem;">User</span><?php endif; ?>
+            <?php if ($u['role'] === 'admin'): ?><span class="pill pill--xs is-active">Admin</span>
+            <?php else: ?><span class="pill pill--xs">User</span><?php endif; ?>
           </td>
           <td><?= e(date('M j, Y', strtotime($u['created_at'] ?: 'now'))) ?></td>
           <td><?= number_format((int) $u['like_count']) ?></td>
           <td>
             <?php if ((int) $u['id'] !== (int) $me['id']): ?>
             <div class="actions">
-              <form method="POST" style="display:inline;"
+              <form method="POST" class="inline-form"
                     data-confirm="<?= $u['role'] === 'admin'
                         ? 'Revoke administrator access for “' . e($u['username']) . '”?'
                         : 'Give “' . e($u['username']) . '” full administrator access?' ?>">
@@ -110,7 +110,7 @@ require __DIR__ . '/includes/header.php';
                   <?= $u['role'] === 'admin' ? 'Make User' : 'Make Admin' ?>
                 </button>
               </form>
-              <form method="POST" data-confirm="Delete user “<?= e($u['username']) ?>” and all their likes and bookings?" style="display:inline;">
+              <form method="POST" class="inline-form" data-confirm="Delete user “<?= e($u['username']) ?>” and all their likes and bookings?">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">

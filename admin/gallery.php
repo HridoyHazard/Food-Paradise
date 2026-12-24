@@ -7,7 +7,7 @@ require_admin();
 require_upgraded();
 
 $action = input_str($_GET['action'] ?? 'list');
-$id     = (int) ($_GET['id'] ?? 0);
+$id     = (int) input_str($_GET['id'] ?? 0);
 
 /* ----------------------------- Write actions ----------------------------- */
 
@@ -99,7 +99,12 @@ if ($action === 'edit') {
     }
 }
 
-$items = db_all('SELECT * FROM gallery_items ORDER BY category, id');
+$page      = max(1, (int) input_str($_GET['page'] ?? 1));
+$perPage   = 24;
+$totalItems = (int) db_val('SELECT COUNT(*) FROM gallery_items');
+$page      = min($page, max(1, (int) ceil($totalItems / $perPage)));
+$offset    = ($page - 1) * $perPage;
+$items     = db_all("SELECT * FROM gallery_items ORDER BY category, id LIMIT $perPage OFFSET $offset");
 
 // Re-fill the form with the admin's last submitted values after a failed save.
 $form = ($action === 'new' || $editing)
@@ -139,15 +144,22 @@ require __DIR__ . '/includes/header.php';
 
       <div class="form-group full">
         <label for="g-image">Image<?= $editing ? ' — leave empty to keep the current one' : ' *' ?></label>
-        <input type="file" id="g-image" name="image" accept="image/jpeg,image/png,image/webp,image/gif" <?= $editing ? '' : 'required' ?>>
-        <p class="form-hint">JPG, PNG, WEBP or GIF, up to <?= (int) (MAX_UPLOAD_BYTES / 1048576) ?> MB.</p>
-        <?php if ($editing): ?>
-          <img src="<?= e(image_url($editing['image'])) ?>" alt="Current photo"
-               style="width:120px;height:120px;object-fit:cover;border-radius:10px;margin-top:.6rem;">
-        <?php endif; ?>
+        <div class="image-upload">
+          <div class="image-upload__preview image-upload__preview--square" id="galleryImagePreview">
+            <?php if ($editing): ?>
+              <img src="<?= e(image_url($editing['image'])) ?>"<?= image_srcset($editing['image']) ?> sizes="190px" alt="Current gallery photo" width="190" height="190">
+            <?php else: ?>
+              <span class="image-upload__placeholder"><i class="fa-regular fa-image" aria-hidden="true"></i><br>No photo selected</span>
+            <?php endif; ?>
+          </div>
+          <div class="image-upload__controls">
+            <input type="file" id="g-image" name="image" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="galleryImagePreview" <?= $editing ? '' : 'required' ?>>
+            <p class="form-hint">JPG, PNG, WEBP or GIF, up to <?= (int) (MAX_UPLOAD_BYTES / 1048576) ?> MB. Square crops work best in the gallery.</p>
+          </div>
+        </div>
       </div>
 
-      <div class="form-group full" style="margin-bottom:0;">
+      <div class="form-group full form-group--actions">
         <button type="submit" class="btn btn--primary"><i class="fa-solid fa-floppy-disk"></i> <?= $editing ? 'Update Photo' : 'Add Photo' ?></button>
       </div>
     </form>
@@ -157,39 +169,41 @@ require __DIR__ . '/includes/header.php';
 
   <div class="panel">
     <div class="panel__head">
-      <h2>Gallery Photos (<?= count($items) ?>)</h2>
+      <h2>Gallery Photos (<?= $totalItems ?>)</h2>
       <a class="btn btn--primary btn--sm" href="<?= url('admin/gallery.php?action=new') ?>"><i class="fa-solid fa-plus"></i> Add Photo</a>
     </div>
 
     <div class="gallery-grid">
       <?php foreach ($items as $item): ?>
-        <div style="position:relative;">
-          <div class="gallery-item" style="cursor:default;">
-            <img src="<?= e(image_url($item['image'])) ?>" alt="<?= e($item['title']) ?>" loading="lazy">
+        <div class="admin-gallery-card">
+          <div class="gallery-item gallery-item--static">
+            <img src="<?= e(image_url($item['image'])) ?>"<?= image_srcset($item['image']) ?> sizes="(max-width: 600px) 46vw, 260px"
+                 alt="<?= e($item['title']) ?>" width="400" height="400" loading="lazy" decoding="async">
             <span class="gallery-item__tag"><?= e($item['category']) ?></span>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.5rem .2rem 0;">
-            <small class="muted"><?= e($item['title']) ?></small>
-            <span style="display:flex;gap:.4rem;">
+          <div class="admin-gallery-card__meta">
+            <small class="muted" title="<?= e($item['title']) ?>"><?= e($item['title']) ?></small>
+            <div class="admin-gallery-card__actions">
               <a class="btn btn--ghost btn--sm" href="<?= url('admin/gallery.php?action=edit&id=' . (int) $item['id']) ?>"
                  aria-label="Edit <?= e($item['title']) ?>" title="Edit"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
-              <form method="POST" data-confirm="Delete “<?= e($item['title']) ?>” from the gallery?" style="display:inline;">
+              <form method="POST" class="inline-form" data-confirm="Delete “<?= e($item['title']) ?>” from the gallery?">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
                 <button type="submit" class="btn btn--danger btn--sm" aria-label="Delete <?= e($item['title']) ?>"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
               </form>
-            </span>
+            </div>
           </div>
         </div>
       <?php endforeach; ?>
       <?php if (!$items): ?>
-        <div class="empty-state" style="grid-column:1/-1;">
+        <div class="empty-state grid-full">
           <i class="fa-solid fa-camera"></i>
           <p>No gallery photos yet.</p>
         </div>
       <?php endif; ?>
     </div>
+    <?= paginate($totalItems, $perPage, $page) ?>
   </div>
 
 <?php endif; ?>

@@ -70,6 +70,15 @@ function url(string $path = ''): string
     return BASE_URL . '/' . ltrim($path, '/');
 }
 
+/** Cache-busted URL for a local static asset (CSS, JS, image). */
+function asset_url(string $path): string
+{
+    $path = ltrim($path, '/');
+    $file = dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $path);
+    $version = is_file($file) ? (string) filemtime($file) : '';
+    return url($path) . ($version !== '' ? '?v=' . $version : '');
+}
+
 /** Truncate a plain-text string on a word boundary. */
 function excerpt(string $text, int $words = 24): string
 {
@@ -109,7 +118,7 @@ function paginate(int $total, int $perPage, int $page): string
     }
     $page = max(1, min($page, $pages));
     // Keep current filters in pagination links.
-    $qs = $_GET;
+    $qs = array_filter($_GET, 'is_scalar'); // ignore malformed array query params
     unset($qs['page']);
     $make = function (int $p) use ($qs) {
         $qs['page'] = $p;
@@ -168,6 +177,61 @@ function content_tables_ready(): bool
     } catch (Throwable $e) {
         return $ready = false;
     }
+}
+
+/**
+ * Resolve responsive WebP variants generated for a static or uploaded image.
+ * Returns an empty string when no variants exist so templates stay simple.
+ */
+function image_srcset_list(?string $image): string
+{
+    $image = trim((string) $image);
+    if ($image === '') {
+        return '';
+    }
+
+    $candidates = [];
+    if (preg_match('#^[A-Za-z0-9][A-Za-z0-9._\-]*$#', $image)) {
+        $base = pathinfo($image, PATHINFO_FILENAME);
+        foreach ([480, 960] as $width) {
+            $file = UPLOAD_DIR . DIRECTORY_SEPARATOR . $base . '-' . $width . '.webp';
+            if (is_file($file)) {
+                $candidates[] = url(UPLOAD_URL . '/' . $base . '-' . $width . '.webp') . ' ' . $width . 'w';
+            }
+        }
+    } elseif (preg_match('#^img/([\w.\-]+)$#', $image, $m)) {
+        $base = pathinfo($m[1], PATHINFO_FILENAME);
+        foreach ([480, 960] as $width) {
+            $file = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR . 'opt'
+                . DIRECTORY_SEPARATOR . $base . '-' . $width . '.webp';
+            if (is_file($file)) {
+                $candidates[] = url('img/opt/' . $base . '-' . $width . '.webp') . ' ' . $width . 'w';
+            }
+        }
+    }
+
+    return implode(', ', $candidates);
+}
+
+/** HTML srcset attribute for an image (empty string when no variants exist). */
+function image_srcset(?string $image): string
+{
+    $list = image_srcset_list($image);
+    return $list !== '' ? ' srcset="' . e($list) . '"' : '';
+}
+
+/** URL of a generated static WebP variant, or the original as fallback. */
+function optimized_static_image(string $path, int $width): string
+{
+    if (preg_match('#^img/([\w.\-]+)$#', $path, $m)) {
+        $base = pathinfo($m[1], PATHINFO_FILENAME);
+        $candidate = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'img' . DIRECTORY_SEPARATOR . 'opt'
+            . DIRECTORY_SEPARATOR . $base . '-' . $width . '.webp';
+        if (is_file($candidate)) {
+            return url('img/opt/' . $base . '-' . $width . '.webp');
+        }
+    }
+    return url($path);
 }
 
 /** A member's service bookings, joined with service details, newest first. */

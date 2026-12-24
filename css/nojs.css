@@ -1,0 +1,2 @@
+/* Progressive enhancement: keep scroll-reveal content visible without JavaScript. */
+.reveal { opacity: 1; transform: none; }

@@ -2,7 +2,12 @@
 <IfModule mod_php.c>
     php_flag engine off
 </IfModule>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .phps .pl .py .cgi .sh
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .phps
 <FilesMatch "\.(php|php3|php4|php5|php7|phps|phtml|pl|py|cgi|sh|asp|aspx|jsp)$">
     Require all denied
 </FilesMatch>
 Options -ExecCGI -Indexes
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

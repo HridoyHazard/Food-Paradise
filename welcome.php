@@ -53,7 +53,7 @@ require __DIR__ . '/includes/header.php';
 
       <?php if ($likedRecipes): ?>
         <div class="card-grid">
-          <?php foreach ($likedRecipes as $r): $recipe = $r; $liked = true; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
+          <?php foreach ($likedRecipes as $cardIndex => $r): $recipe = $r; $liked = true; $eager = $cardIndex < 3; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
         </div>
       <?php else: ?>
         <div class="empty-state">
@@ -72,7 +72,7 @@ require __DIR__ . '/includes/header.php';
       </div>
       <?php if ($recent): ?>
         <div class="card-grid">
-          <?php foreach ($recent as $r): $recipe = $r; $liked = (bool) $r['liked_by_me']; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
+          <?php foreach ($recent as $cardIndex => $r): $recipe = $r; $liked = (bool) $r['liked_by_me']; $eager = false; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
         </div>
       <?php else: ?>
         <div class="empty-state">

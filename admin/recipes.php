@@ -7,7 +7,7 @@ require_admin();
 require_upgraded();
 
 $action = input_str($_GET['action'] ?? 'list');
-$id     = (int) ($_GET['id'] ?? 0);
+$id     = (int) input_str($_GET['id'] ?? 0);
 
 /* ----------------------------- Write actions ----------------------------- */
 
@@ -158,7 +158,7 @@ $form = ($action === 'new' || $editing)
 
 // Optional search + pagination on the list.
 $q         = trim(input_str($_GET['q'] ?? ''));
-$page      = max(1, (int) ($_GET['page'] ?? 1));
+$page      = max(1, (int) input_str($_GET['page'] ?? 1));
 $perPage   = 20;
 $like      = $q !== '' ? '%' . like_escape($q) . '%' : null;
 $whereSql  = $like !== null ? "WHERE r.title LIKE ? ESCAPE '!' OR r.category LIKE ? ESCAPE '!'" : '';
@@ -249,15 +249,22 @@ require __DIR__ . '/includes/header.php';
 
       <div class="form-group full">
         <label for="f-image">Photo<?= $editing ? ' — leave empty to keep the current one' : ' — optional' ?></label>
-        <input type="file" id="f-image" name="image" accept="image/jpeg,image/png,image/webp,image/gif">
-        <p class="form-hint">JPG, PNG, WEBP or GIF, up to <?= (int) (MAX_UPLOAD_BYTES / 1048576) ?> MB. A stock photo is used if none is uploaded.</p>
-        <?php if ($editing): ?>
-          <img src="<?= e(image_url($editing['image'])) ?>" alt="Current photo" class="admin-current-image"
-               style="width:120px;height:90px;object-fit:cover;border-radius:10px;margin-top:.6rem;">
-        <?php endif; ?>
+        <div class="image-upload">
+          <div class="image-upload__preview" id="recipeImagePreview">
+            <?php if ($editing && trim((string) $editing['image']) !== ''): ?>
+              <img src="<?= e(image_url($editing['image'])) ?>"<?= image_srcset($editing['image']) ?> sizes="190px" alt="Current recipe photo" width="190" height="118">
+            <?php else: ?>
+              <span class="image-upload__placeholder"><i class="fa-regular fa-image" aria-hidden="true"></i><br>No photo selected</span>
+            <?php endif; ?>
+          </div>
+          <div class="image-upload__controls">
+            <input type="file" id="f-image" name="image" accept="image/jpeg,image/png,image/webp,image/gif" data-preview="recipeImagePreview">
+            <p class="form-hint">JPG, PNG, WEBP or GIF, up to <?= (int) (MAX_UPLOAD_BYTES / 1048576) ?> MB. Landscape photos (4:3) look best. A stock photo is used if none is uploaded.</p>
+          </div>
+        </div>
       </div>
 
-      <div class="form-group full" style="margin-bottom:0;">
+      <div class="form-group full form-group--actions">
         <button type="submit" class="btn btn--primary"><i class="fa-solid fa-floppy-disk"></i> <?= $editing ? 'Update Recipe' : 'Create Recipe' ?></button>
       </div>
     </form>
@@ -268,8 +275,8 @@ require __DIR__ . '/includes/header.php';
   <div class="panel">
     <div class="panel__head">
       <h2>All Recipes (<?= $totalRows ?>)</h2>
-      <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
-        <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
+      <div class="panel__actions">
+        <form method="GET" class="search-box search-box--admin" role="search">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search recipes…" aria-label="Search recipes">
         </form>
@@ -285,7 +292,7 @@ require __DIR__ . '/includes/header.php';
         <tbody>
           <?php foreach ($recipes as $r): ?>
           <tr>
-            <td><img class="thumb" src="<?= e(image_url($r['image'])) ?>" alt=""></td>
+            <td><img class="thumb" src="<?= e(image_url($r['image'])) ?>"<?= image_srcset($r['image']) ?> sizes="64px" alt="" width="64" height="48" loading="lazy" decoding="async"></td>
             <td><a href="<?= url('recipe.php?id=' . (int) $r['id']) ?>" target="_blank" rel="noopener"><?= e($r['title']) ?></a></td>
             <td><?= e($r['category']) ?></td>
             <td><?= number_format((int) $r['views']) ?></td>
@@ -293,7 +300,7 @@ require __DIR__ . '/includes/header.php';
             <td>
               <div class="actions">
                 <a class="btn btn--ghost btn--sm" href="<?= url('admin/recipes.php?action=edit&id=' . (int) $r['id']) ?>"><i class="fa-solid fa-pen"></i> Edit</a>
-                <form method="POST" data-confirm="Delete “<?= e($r['title']) ?>”? This cannot be undone." style="display:inline;">
+                <form method="POST" class="inline-form" data-confirm="Delete “<?= e($r['title']) ?>”? This cannot be undone.">
                   <?= csrf_field() ?>
                   <input type="hidden" name="do" value="delete">
                   <input type="hidden" name="id" value="<?= (int) $r['id'] ?>">

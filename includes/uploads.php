@@ -33,6 +33,9 @@ function handle_image_upload(string $field): array
         return ['ok' => false, 'error' => 'Invalid upload.'];
     }
 
+    if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+        return ['ok' => false, 'error' => 'Image is larger than the server upload limit.'];
+    }
     if ($file['error'] !== UPLOAD_ERR_OK) {
         return ['ok' => false, 'error' => 'Upload failed (error code ' . (int) $file['error'] . ').'];
     }
@@ -77,6 +80,24 @@ function handle_image_upload(string $field): array
         if ($img === false) {
             return ['ok' => false, 'error' => 'That file is not a valid image.'];
         }
+        $sourceWidth = (int) $info[0];
+        $sourceHeight = (int) $info[1];
+        // Re-encoding strips EXIF, so apply phone-photo orientation first.
+        if (in_array($ext, ['jpg', 'jpeg'], true) && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($file['tmp_name']);
+            $orientation = (int) ($exif['Orientation'] ?? 1);
+            $angle = [3 => 180, 6 => -90, 8 => 90][$orientation] ?? 0;
+            if ($angle !== 0) {
+                $rotated = @imagerotate($img, $angle, 0);
+                if ($rotated !== false) {
+                    imagedestroy($img);
+                    $img = $rotated;
+                    if (abs($angle) === 90) {
+                        [$sourceWidth, $sourceHeight] = [$sourceHeight, $sourceWidth];
+                    }
+                }
+            }
+        }
         $saved = false;
         switch ($ext) {
             case 'jpg':
@@ -93,16 +114,51 @@ function handle_image_upload(string $field): array
                 $saved = imagegif($img, $target); // animation is flattened
                 break;
         }
-        imagedestroy($img);
         if (!$saved) {
+            imagedestroy($img);
             @unlink($target);
             return ['ok' => false, 'error' => 'Could not process the uploaded image (format unsupported by this server).'];
         }
+        create_upload_variants($img, pathinfo($filename, PATHINFO_FILENAME), $sourceWidth, $sourceHeight);
+        imagedestroy($img);
         return ['ok' => true, 'filename' => $filename];
     }
 
     // GD unavailable: refuse rather than store un-re-encoded bytes.
     return ['ok' => false, 'error' => 'Image processing (PHP GD extension) is not available on this server.'];
+}
+
+/**
+ * Create lightweight WebP derivatives (480w / 960w) from an already-decoded
+ * GD image so cards and galleries never download full-size originals.
+ * Variants are optional: the original remains the universal fallback.
+ */
+function create_upload_variants($image, string $baseName, int $sourceWidth, int $sourceHeight): void
+{
+    if (!function_exists('imagewebp') || $sourceWidth < 1 || $sourceHeight < 1) {
+        return;
+    }
+    if (function_exists('imagepalettetotruecolor')) {
+        @imagepalettetotruecolor($image);
+    }
+
+    foreach ([480, 960] as $width) {
+        if ($width >= $sourceWidth) {
+            continue;
+        }
+        $height = max(1, (int) round($sourceHeight * ($width / $sourceWidth)));
+        $canvas = imagecreatetruecolor($width, $height);
+        if ($canvas === false) {
+            continue;
+        }
+        imagealphablending($canvas, false);
+        imagesavealpha($canvas, true);
+        $transparent = imagecolorallocatealpha($canvas, 0, 0, 0, 127);
+        imagefilledrectangle($canvas, 0, 0, $width, $height, $transparent);
+        imagecopyresampled($canvas, $image, 0, 0, 0, 0, $width, $height, $sourceWidth, $sourceHeight);
+        @imagewebp($canvas, UPLOAD_DIR . DIRECTORY_SEPARATOR . $baseName . '-' . $width . '.webp', 82);
+        imagedestroy($canvas);
+    }
 }
 
 /** Delete an uploaded image by bare filename (never a path from user input). */
@@ -113,6 +169,13 @@ function delete_uploaded_image(?string $filename): void
         $path = UPLOAD_DIR . DIRECTORY_SEPARATOR . $filename;
         if (is_file($path)) {
             @unlink($path);
+        }
+        $base = pathinfo($filename, PATHINFO_FILENAME);
+        foreach ([480, 960] as $width) {
+            $variant = UPLOAD_DIR . DIRECTORY_SEPARATOR . $base . '-' . $width . '.webp';
+            if (is_file($variant)) {
+                @unlink($variant);
+            }
         }
     }
 }

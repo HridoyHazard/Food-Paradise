@@ -15,14 +15,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $do = input_str($_POST['do'] ?? '');
 
     if ($do === 'update_info') {
+        $newUsername = input_str($_POST['username'] ?? '');
+        $newEmail    = input_str($_POST['email'] ?? '');
         $result = update_user_profile(
             (int) $user['id'],
-            input_str($_POST['username'] ?? ''),
-            input_str($_POST['email'] ?? '')
+            $newUsername,
+            $newEmail
         );
         if ($result['ok']) {
             flash_set('success', 'Your profile details have been updated.');
         } else {
+            form_stash_set('profile_details', ['username' => $newUsername, 'email' => $newEmail]);
             flash_set('error', $result['error']);
         }
         redirect(url('profile.php'));
@@ -88,6 +91,7 @@ $likedCount = $ready
 $initial = mb_strtoupper(mb_substr($user['username'], 0, 1));
 $isAdmin = $user['role'] === 'admin';
 $memberSince = date('F Y', strtotime($user['created_at'] ?: 'now'));
+$profileOld = form_stash_get('profile_details');
 
 $pageTitle = 'My Profile';
 require __DIR__ . '/includes/header.php';
@@ -207,13 +211,14 @@ require __DIR__ . '/includes/header.php';
             <div class="form-group">
               <label for="p-username">Username</label>
               <input type="text" id="p-username" name="username" required minlength="3" maxlength="50"
-                     value="<?= e($user['username']) ?>" autocomplete="username" aria-describedby="p-username-hint">
-              <p class="form-hint" id="p-username-hint">3–50 characters, visible to other foodies.</p>
+                     pattern="[\p{L}\p{N}][\p{L}\p{N} ._\-]*" value="<?= e($profileOld['username'] ?? $user['username']) ?>"
+                     autocomplete="username" aria-describedby="p-username-hint">
+              <p class="form-hint" id="p-username-hint">3–50 characters: letters, numbers, spaces, dots, dashes or underscores.</p>
             </div>
             <div class="form-group">
               <label for="p-email">Email address</label>
               <input type="email" id="p-email" name="email" required maxlength="200"
-                     value="<?= e($user['email']) ?>" autocomplete="email">
+                     value="<?= e($profileOld['email'] ?? $user['email']) ?>" autocomplete="email">
             </div>
             <button type="submit" class="btn btn--primary btn--block"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save Changes</button>
           </form>

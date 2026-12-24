@@ -192,7 +192,9 @@ require __DIR__ . '/includes/header.php';
         <div class="booking-panel__service">
           <div class="booking-panel__media<?= trim((string) $bookingService['image']) === '' ? ' booking-panel__media--icon' : '' ?>">
             <?php if (trim((string) $bookingService['image']) !== ''): ?>
-              <img src="<?= e(image_url($bookingService['image'])) ?>" alt="<?= e($bookingService['title']) ?>" fetchpriority="high" decoding="async">
+              <img src="<?= e(image_url($bookingService['image'])) ?>"<?= image_srcset($bookingService['image']) ?>
+                   sizes="(max-width: 991px) 92vw, 440px" alt="<?= e($bookingService['title']) ?>"
+                   width="640" height="360" fetchpriority="high" decoding="async">
             <?php else: ?>
               <i class="fa-solid <?= e(service_icon($bookingService['icon'])) ?>" aria-hidden="true"></i>
             <?php endif; ?>
@@ -288,7 +290,9 @@ require __DIR__ . '/includes/header.php';
           <article class="service-tile reveal<?= $selected ? ' is-selected' : '' ?>">
             <div class="service-tile__media<?= trim((string) $s['image']) === '' ? ' service-tile__media--icon' : '' ?>">
               <?php if (trim((string) $s['image']) !== ''): ?>
-                <img src="<?= e(image_url($s['image'])) ?>" alt="<?= e($s['title']) ?>" loading="lazy" decoding="async">
+                <img src="<?= e(image_url($s['image'])) ?>"<?= image_srcset($s['image']) ?>
+                     sizes="(max-width: 700px) 92vw, (max-width: 1040px) 46vw, 370px"
+                     alt="<?= e($s['title']) ?>" width="640" height="480" loading="lazy" decoding="async">
               <?php else: ?>
                 <i class="fa-solid <?= e(service_icon($s['icon'])) ?>" aria-hidden="true"></i>
               <?php endif; ?>

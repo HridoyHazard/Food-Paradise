@@ -6,7 +6,7 @@ $ready = content_tables_ready();
 $featured = $ready ? db_all(
     'SELECT r.*, (SELECT COUNT(*) FROM recipe_likes l WHERE l.recipe_id = r.id) AS likes
      FROM recipes r
-     ORDER BY r.created_at DESC
+     ORDER BY likes DESC, r.views DESC, r.created_at DESC
      LIMIT 6'
 ) : [];
 $myLikes = [];
@@ -30,16 +30,19 @@ $stats = [
     'categories' => count(CATEGORIES),
     'foodies'    => (int) ($statRow['foodies'] ?? 0),
 ];
+$contactOld = form_stash_get('contact');
 
 $pageTitle = 'Home';
 $activeNav = 'home';
+$preloadImage = 'img/p2.jpg';
+$preloadSizes = '100vw';
 require __DIR__ . '/includes/header.php';
 ?>
 
 <!-- ============ Hero ============ -->
 <section class="hero" id="home">
   <video class="hero__video" muted loop playsinline preload="none"
-         poster="<?= url('img/p2.jpg') ?>" data-src="<?= url('img/v1.mp4') ?>"
+         poster="<?= e(optimized_static_image('img/p2.jpg', 960)) ?>" data-src="<?= url('img/v1.mp4') ?>"
          aria-hidden="true" tabindex="-1"></video>
   <div class="hero__content">
     <span class="eyebrow">Cook &middot; Taste &middot; Share</span>
@@ -47,7 +50,7 @@ require __DIR__ . '/includes/header.php';
     <p class="hero__text">A complete food destination — recipes, articles, reviews and video tutorials from
       different cultures and categories, all in one place.</p>
     <div class="hero__cta">
-      <a class="btn btn--primary" href="<?= url('recipes.php') ?>">Browse Recipes</a>
+      <a class="btn btn--primary" href="<?= url('recipes.php') ?>">Browse Recipes <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
       <a class="btn btn--light" href="<?= url('gallery.php') ?>">Explore Gallery</a>
     </div>
     <div class="hero__stats">
@@ -68,8 +71,8 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <div class="card-grid">
-      <?php foreach ($featured as $recipe): ?>
-        <?php $liked = in_array((int) $recipe['id'], $myLikes, true); include __DIR__ . '/includes/recipe-card.php'; ?>
+      <?php foreach ($featured as $cardIndex => $recipe): ?>
+        <?php $liked = in_array((int) $recipe['id'], $myLikes, true); $eager = $cardIndex < 3; include __DIR__ . '/includes/recipe-card.php'; ?>
       <?php endforeach; ?>
       <?php if (!$featured): ?>
         <div class="empty-state grid-full">
@@ -105,7 +108,8 @@ require __DIR__ . '/includes/header.php';
   <div class="container">
     <div class="split">
       <div class="split__image reveal">
-        <img src="<?= url('img/mmmmm.jpg') ?>" alt="The Food Paradise team enjoying a meal"
+        <img src="<?= e(image_url('img/mmmmm.jpg')) ?>"<?= image_srcset('img/mmmmm.jpg') ?>
+             sizes="(max-width: 991px) 92vw, 520px" alt="The Food Paradise team enjoying a meal"
              width="712" height="670" loading="lazy" decoding="async">
       </div>
       <div class="reveal">
@@ -131,30 +135,36 @@ require __DIR__ . '/includes/header.php';
       <h2>Our Services</h2>
     </div>
     <div class="service-grid">
-      <div class="service-card reveal"><img src="<?= url('img/icon/chef.svg') ?>" alt="">
+      <a class="service-card reveal" href="<?= url('services.php') ?>"><img src="<?= url('img/icon/chef.svg') ?>" alt="" width="56" height="56" loading="lazy">
         <h3>Recipes</h3>
         <p>Recipes and cooking advice for everyone — helping you cook delicious meals with less stress and more joy.</p>
-      </div>
-      <div class="service-card reveal"><img src="<?= url('img/icon/articles.svg') ?>" alt="">
+        <span class="service-card__link">Explore service <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+      </a>
+      <a class="service-card reveal" href="<?= url('services.php') ?>"><img src="<?= url('img/icon/articles.svg') ?>" alt="" width="56" height="56" loading="lazy">
         <h3>Articles</h3>
         <p>Deep-dive articles behind every recipe. Learn the basic skills of cooking and level up your kitchen game.</p>
-      </div>
-      <div class="service-card reveal"><img src="<?= url('img/icon/review.svg') ?>" alt="">
+        <span class="service-card__link">Explore service <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+      </a>
+      <a class="service-card reveal" href="<?= url('services.php') ?>"><img src="<?= url('img/icon/review.svg') ?>" alt="" width="56" height="56" loading="lazy">
         <h3>Reviews</h3>
         <p>Honest food reviews of the best restaurants — we never forget to write one, especially when it's deserved.</p>
-      </div>
-      <div class="service-card reveal"><img src="<?= url('img/icon/quality.svg') ?>" alt="">
+        <span class="service-card__link">Explore service <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+      </a>
+      <a class="service-card reveal" href="<?= url('services.php') ?>"><img src="<?= url('img/icon/quality.svg') ?>" alt="" width="56" height="56" loading="lazy">
         <h3>Premium Membership</h3>
         <p>Live cooking courses with our premium membership. Learn to cook step-by-step with a chef in real time.</p>
-      </div>
-      <div class="service-card reveal"><img src="<?= url('img/icon/camera.svg') ?>" alt="">
+        <span class="service-card__link">Explore service <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+      </a>
+      <a class="service-card reveal" href="<?= url('services.php') ?>"><img src="<?= url('img/icon/camera.svg') ?>" alt="" width="56" height="56" loading="lazy">
         <h3>Food Photography</h3>
         <p>Professional food photography for restaurants — your featured dishes, highlighted in our gallery.</p>
-      </div>
-      <div class="service-card reveal"><img src="<?= url('img/icon/earphones.svg') ?>" alt="">
+        <span class="service-card__link">Explore service <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+      </a>
+      <a class="service-card reveal" href="<?= url('services.php') ?>"><img src="<?= url('img/icon/earphones.svg') ?>" alt="" width="56" height="56" loading="lazy">
         <h3>24&times;7 Support</h3>
         <p>The best support for our valued users — help and answers to your questions, any time of day.</p>
-      </div>
+        <span class="service-card__link">Explore service <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+      </a>
     </div>
     <div class="section-cta reveal">
       <a class="btn btn--primary" href="<?= url('services.php') ?>">Explore &amp; Book Services <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
@@ -175,12 +185,12 @@ require __DIR__ . '/includes/header.php';
       <div class="contact-info">
         <h2>Get in touch</h2>
         <p>We usually reply within a day.</p>
-        <p><i class="fa-solid fa-phone"></i> +880 099 999 999</p>
-        <p><i class="fa-solid fa-envelope"></i> paradisefood@gmail.com</p>
-        <p><i class="fa-solid fa-location-dot"></i> Sylhet, Bangladesh</p>
+        <p><i class="fa-solid fa-phone" aria-hidden="true"></i> <a href="tel:+880099999999">+880 099 999 999</a></p>
+        <p><i class="fa-solid fa-envelope" aria-hidden="true"></i> <a href="mailto:paradisefood@gmail.com">paradisefood@gmail.com</a></p>
+        <p><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Sylhet, Bangladesh</p>
       </div>
 
-      <form class="form-card" action="<?= url('contact.php') ?>" method="POST" novalidate>
+      <form class="form-card" action="<?= url('contact.php') ?>" method="POST">
         <?= csrf_field() ?>
         <div class="hp-field" aria-hidden="true">
           <label for="c-website">Website</label>
@@ -188,19 +198,19 @@ require __DIR__ . '/includes/header.php';
         </div>
         <div class="form-group">
           <label for="c-name">Full name</label>
-          <input type="text" id="c-name" name="name" required maxlength="100" autocomplete="name">
+          <input type="text" id="c-name" name="name" required maxlength="100" autocomplete="name" value="<?= e($contactOld['name'] ?? '') ?>">
         </div>
         <div class="form-group">
           <label for="c-email">Email</label>
-          <input type="email" id="c-email" name="email" required maxlength="200" autocomplete="email">
+          <input type="email" id="c-email" name="email" required maxlength="200" autocomplete="email" value="<?= e($contactOld['email'] ?? '') ?>">
         </div>
         <div class="form-group">
           <label for="c-subject">Subject</label>
-          <input type="text" id="c-subject" name="subject" required maxlength="200">
+          <input type="text" id="c-subject" name="subject" required maxlength="200" value="<?= e($contactOld['subject'] ?? '') ?>">
         </div>
         <div class="form-group">
           <label for="c-message">Message</label>
-          <textarea id="c-message" name="message" required maxlength="3000"></textarea>
+          <textarea id="c-message" name="message" required maxlength="3000" rows="5"><?= e($contactOld['message'] ?? '') ?></textarea>
         </div>
         <button type="submit" class="btn btn--primary">Send Message</button>
       </form>

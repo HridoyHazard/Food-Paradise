@@ -4,11 +4,15 @@
  * Expects: $recipe (row). Optional: $liked (bool) — current user already liked it.
  */
 $liked = $liked ?? false;
+$eager = $eager ?? false;
 $likeCount = (int) ($recipe['likes'] ?? 0);
 ?>
 <article class="recipe-card reveal">
   <a class="recipe-card__media" href="<?= url('recipe.php?id=' . (int) $recipe['id']) ?>">
-    <img src="<?= e(image_url($recipe['image'])) ?>" alt="<?= e($recipe['title']) ?>" loading="lazy" decoding="async">
+    <img src="<?= e(image_url($recipe['image'])) ?>"<?= image_srcset($recipe['image']) ?>
+         sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 380px"
+         alt="<?= e($recipe['title']) ?>" width="400" height="300"
+         loading="<?= $eager ? 'eager' : 'lazy' ?>" decoding="async"<?= $eager ? ' fetchpriority="high"' : '' ?>>
     <span class="recipe-card__badge"><?= e($recipe['category']) ?></span>
   </a>
   <div class="recipe-card__body">

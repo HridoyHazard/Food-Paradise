@@ -7,7 +7,10 @@ $pageTitle = $pageTitle ?? APP_NAME;
 $bodyClass = $bodyClass ?? '';
 $activeNav = $activeNav ?? '';
 $metaDescription = $metaDescription ?? 'Food Paradise — recipes, articles and food culture from around the world. Learn to cook delicious meals with less stress and more joy.';
+$preloadImage = $preloadImage ?? '';
+$preloadSizes = $preloadSizes ?? '100vw';
 $user = current_user();
+$preloadSet = $preloadImage !== '' ? image_srcset_list($preloadImage) : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -17,16 +20,19 @@ $user = current_user();
 <title><?= e($pageTitle) ?> &middot; <?= e(APP_NAME) ?></title>
 <meta name="description" content="<?= e($metaDescription) ?>">
 <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
-<noscript><style>.reveal { opacity: 1; transform: none; }</style></noscript>
+<meta name="theme-color" content="#B54A33">
+<noscript><link rel="stylesheet" href="<?= e(asset_url('css/nojs.css')) ?>"></noscript>
 <link rel="icon" type="image/png" href="<?= url('img/logo1.png') ?>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="<?= url('css/style.css?v=2') ?>">
+<?php if ($preloadImage !== ''): ?>
+  <link rel="preload" as="image" href="<?= e(image_url($preloadImage)) ?>"<?= $preloadSet !== '' ? ' imagesrcset="' . e($preloadSet) . '" imagesizes="' . e($preloadSizes) . '"' : '' ?> fetchpriority="high">
+<?php endif; ?>
+<link rel="preload" as="font" type="font/woff2" href="<?= url('assets/fonts/playfair-display-latin.woff2') ?>" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="<?= url('assets/fonts/poppins-400-latin.woff2') ?>" crossorigin>
+<link rel="stylesheet" href="<?= e(asset_url('css/fonts.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('assets/vendor/fontawesome/css/all.min.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('css/style.css')) ?>">
 </head>
-<body class="<?= e($bodyClass) ?>">
+<body class="<?= e($bodyClass) ?>" data-base-url="<?= e(BASE_URL) ?>">
 
 <a class="skip-link" href="#main">Skip to content</a>
 
@@ -44,6 +50,10 @@ $user = current_user();
       <a href="<?= url('services.php') ?>"<?= $activeNav === 'services' ? ' class="is-active" aria-current="page"' : '' ?>>Services</a>
       <a href="<?= url('index.php') ?>#about">About</a>
       <a href="<?= url('index.php') ?>#contact">Contact</a>
+      <?php if (!$user): ?>
+        <a class="nav__auth" href="<?= url('sign.php') ?>">Sign In</a>
+        <a class="nav__auth nav__auth--primary" href="<?= url('sign.php?mode=signup') ?>">Create free account</a>
+      <?php endif; ?>
     </nav>
 
     <div class="site-header__actions">
@@ -71,7 +81,7 @@ $user = current_user();
         <a href="<?= url('sign.php?mode=signup') ?>" class="btn btn--primary">Join Free</a>
       <?php endif; ?>
 
-      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="siteNav">
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="siteNav">
         <span></span><span></span><span></span>
       </button>
     </div>

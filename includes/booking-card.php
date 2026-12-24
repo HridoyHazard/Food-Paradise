@@ -10,8 +10,8 @@ $serviceTitle = $booking['service_title'] ?? 'Service no longer available';
 <article class="booking-card">
   <div class="booking-card__top">
     <?php if (trim((string) ($booking['service_image'] ?? '')) !== ''): ?>
-      <img class="booking-card__thumb" src="<?= e(image_url($booking['service_image'])) ?>"
-           alt="<?= e($serviceTitle) ?>" loading="lazy" decoding="async">
+      <img class="booking-card__thumb" src="<?= e(image_url($booking['service_image'])) ?>"<?= image_srcset($booking['service_image']) ?>
+           sizes="76px" alt="<?= e($serviceTitle) ?>" width="76" height="76" loading="lazy" decoding="async">
     <?php else: ?>
       <span class="booking-card__thumb booking-card__thumb--icon" aria-hidden="true">
         <i class="fa-solid <?= e(service_icon($booking['service_icon'] ?? '')) ?>"></i>

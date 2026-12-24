@@ -7,7 +7,7 @@ require __DIR__ . '/includes/bootstrap.php';
 $q        = trim(input_str($_GET['q'] ?? ''));
 $category = trim(input_str($_GET['category'] ?? ''));
 $sort     = input_str($_GET['sort'] ?? 'newest');
-$page     = max(1, (int) ($_GET['page'] ?? 1));
+$page     = max(1, (int) input_str($_GET['page'] ?? 1));
 $perPage  = 9;
 
 if ($category !== '' && !in_array($category, CATEGORIES, true)) {
@@ -85,7 +85,7 @@ require __DIR__ . '/includes/header.php';
       <?php if ($category !== ''): ?>
         <input type="hidden" name="category" value="<?= e($category) ?>">
       <?php endif; ?>
-      <select name="sort" aria-label="Sort recipes">
+      <select name="sort" aria-label="Sort recipes" data-autosubmit>
         <option value="newest"  <?= $sort === 'newest'  ? 'selected' : '' ?>>Newest first</option>
         <option value="popular" <?= $sort === 'popular' ? 'selected' : '' ?>>Most viewed</option>
         <option value="liked"   <?= $sort === 'liked'   ? 'selected' : '' ?>>Most loved</option>
@@ -110,7 +110,7 @@ require __DIR__ . '/includes/header.php';
 
     <?php if ($recipes): ?>
       <div class="card-grid">
-        <?php foreach ($recipes as $r): $recipe = $r; $liked = (bool) $r['liked_by_me']; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
+        <?php foreach ($recipes as $cardIndex => $r): $recipe = $r; $liked = (bool) $r['liked_by_me']; $eager = $cardIndex < 3; include __DIR__ . '/includes/recipe-card.php'; endforeach; ?>
       </div>
       <?= paginate($total, $perPage, $page) ?>
     <?php else: ?>

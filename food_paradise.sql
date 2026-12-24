@@ -27,11 +27,21 @@ CREATE TABLE `users` (
   UNIQUE KEY `uq_users_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Seed accounts (bcrypt hashes of the original demo password — change these
--- passwords after first sign-in).
-INSERT INTO `users` (`id`, `username`, `email`, `password`, `role`, `created_at`) VALUES
-(19, 'Ranit', 'ranitdev@gmail.com', '$2y$10$aJzTKAWOZuZQxLPAR9aNmOfQzQVd/NrzLhfXsHRbefribHR03VH26', 'user', CURRENT_TIMESTAMP),
-(20, 'Shahadat', 'Shahadat@gmail.com', '$2y$10$vUTiO5Xaci49i11kyFmB1OEF8/ucrTbkqVPNGg/FyIhcclTXf/uwu', 'user', CURRENT_TIMESTAMP);
+-- No demo accounts are seeded. Create the first administrator securely by
+-- running upgrade.php from localhost or the command line after import.
+
+-- --------------------------------------------------------
+
+-- Hashed sign-in throttle (identity + IP are stored as SHA-256 digests only).
+CREATE TABLE `login_attempts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `identity_hash` CHAR(64) NOT NULL,
+  `ip_hash` CHAR(64) NOT NULL,
+  `attempted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_identity_time` (`identity_hash`, `attempted_at`),
+  KEY `idx_ip_time` (`ip_hash`, `attempted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -90,7 +100,8 @@ CREATE TABLE `contact_messages` (
   `is_read` TINYINT(1) NOT NULL DEFAULT 0,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_read` (`is_read`)
+  KEY `idx_read` (`is_read`),
+  KEY `idx_read_created` (`is_read`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -136,7 +147,8 @@ CREATE TABLE `service_bookings` (
   KEY `idx_service` (`service_id`),
   KEY `idx_user` (`user_id`),
   KEY `idx_status` (`status`),
-  KEY `idx_date` (`booking_date`)
+  KEY `idx_date` (`booking_date`),
+  KEY `idx_booking_lookup` (`service_id`, `user_id`, `booking_date`, `time_slot`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------

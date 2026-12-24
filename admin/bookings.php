@@ -62,7 +62,7 @@ if ($q !== '') {
 }
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
-$page      = max(1, (int) ($_GET['page'] ?? 1));
+$page      = max(1, (int) input_str($_GET['page'] ?? 1));
 $perPage   = 25;
 $joinSql   = 'FROM service_bookings b
               LEFT JOIN services s ON s.id = b.service_id
@@ -96,8 +96,8 @@ require __DIR__ . '/includes/header.php';
 <div class="panel">
   <div class="panel__head">
     <h2>Bookings (<?= $totalRows ?>)</h2>
-    <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
-      <form method="GET" class="search-box" style="flex:0 1 260px;" role="search">
+    <div class="panel__actions">
+      <form method="GET" class="search-box search-box--admin" role="search">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
         <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search customer, service, notes…" aria-label="Search bookings">
         <?php if ($status !== 'all'): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif; ?>
@@ -106,7 +106,7 @@ require __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <div class="pill-row" style="justify-content:flex-start;margin-bottom:1.4rem;">
+  <div class="pill-row pill-row--admin">
     <?php
     $filters = ['all' => 'All'] + array_combine($statuses, array_map('ucfirst', $statuses));
     foreach ($filters as $key => $label):
@@ -117,7 +117,7 @@ require __DIR__ . '/includes/header.php';
         }
     ?>
       <a class="pill<?= $status === $key ? ' is-active' : '' ?>" href="<?= url('admin/bookings.php?' . http_build_query($qs)) ?>">
-        <?= e($label) ?> <span style="opacity:.7;">(<?= $count ?>)</span>
+        <?= e($label) ?> <span class="pill__count">(<?= $count ?>)</span>
       </a>
     <?php endforeach; ?>
   </div>
@@ -134,7 +134,7 @@ require __DIR__ . '/includes/header.php';
           <td>
             <?php if (!empty($b['username'])): ?>
               <strong><?= e($b['username']) ?></strong><br>
-              <a href="mailto:<?= e($b['email']) ?>" class="muted" style="font-size:.82rem;"><?= e($b['email']) ?></a>
+              <a href="mailto:<?= e($b['email']) ?>" class="muted table-note"><?= e($b['email']) ?></a>
             <?php else: ?>
               <span class="muted">Deleted user</span>
             <?php endif; ?>
@@ -142,24 +142,24 @@ require __DIR__ . '/includes/header.php';
           <td>
             <?= e($b['service_title'] ?? 'Service removed') ?>
             <?php if (!empty($b['notes'])): ?>
-              <br><span class="muted" style="font-size:.8rem;"><?= e(excerpt((string) ($b['notes'] ?? ''), 16)) ?></span>
+              <br><span class="muted table-note"><?= e(excerpt((string) ($b['notes'] ?? ''), 16)) ?></span>
             <?php endif; ?>
           </td>
           <td>
             <?= e(date('D, M j, Y', strtotime($b['booking_date']))) ?><br>
-            <span class="muted" style="font-size:.8rem;"><?= e($b['time_slot']) ?></span>
+            <span class="muted table-note"><?= e($b['time_slot']) ?></span>
           </td>
           <td><span class="status-badge status-badge--<?= e($b['status']) ?>"><?= e(ucfirst($b['status'])) ?></span></td>
           <td>
             <?= e(date('M j, Y H:i', strtotime($b['created_at']))) ?>
             <?php if (!empty($b['rescheduled_at'])): ?>
-              <br><span class="muted" style="font-size:.78rem;"><i class="fa-solid fa-rotate"></i> Rescheduled <?= e(date('M j, Y H:i', strtotime($b['rescheduled_at']))) ?></span>
+              <br><span class="muted table-note"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Rescheduled <?= e(date('M j, Y H:i', strtotime($b['rescheduled_at']))) ?></span>
             <?php endif; ?>
           </td>
           <td>
             <div class="actions">
               <?php if ($b['status'] === 'pending'): ?>
-                <form method="POST" style="display:inline;">
+                <form method="POST" class="inline-form">
                   <?= csrf_field() ?>
                   <input type="hidden" name="do" value="status">
                   <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
@@ -167,18 +167,18 @@ require __DIR__ . '/includes/header.php';
                   <button type="submit" class="btn btn--primary btn--sm"><i class="fa-solid fa-check"></i> Approve</button>
                 </form>
               <?php endif; ?>
-              <form method="POST" style="display:inline-flex;gap:.4rem;align-items:center;">
+              <form method="POST" class="inline-form inline-form--status">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="status">
                 <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                <select name="status" aria-label="Booking status" style="padding:.4rem .6rem;border:1.5px solid var(--line);border-radius:8px;font-family:var(--font-body);font-size:.82rem;background:var(--cream);">
+                <select name="status" aria-label="Booking status" class="status-select">
                   <?php foreach ($statuses as $st): ?>
                     <option value="<?= e($st) ?>" <?= $b['status'] === $st ? 'selected' : '' ?>><?= e(ucfirst($st)) ?></option>
                   <?php endforeach; ?>
                 </select>
                 <button type="submit" class="btn btn--ghost btn--sm">Update</button>
               </form>
-              <form method="POST" data-confirm="Delete this booking request?" style="display:inline;">
+              <form method="POST" class="inline-form" data-confirm="Delete this booking request?">
                 <?= csrf_field() ?>
                 <input type="hidden" name="do" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">

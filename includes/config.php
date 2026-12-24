@@ -14,10 +14,12 @@ if (is_file(__DIR__ . '/config.local.php')) {
 }
 
 // ----- Database -------------------------------------------------------------
-defined('DB_HOST') or define('DB_HOST', 'localhost');
-defined('DB_USER') or define('DB_USER', 'root');
-defined('DB_PASS') or define('DB_PASS', '');
-defined('DB_NAME') or define('DB_NAME', 'food_paradise');
+// Production hosts can inject these through environment variables instead of
+// writing credentials to disk. config.local.php (git-ignored) overrides them.
+defined('DB_HOST') or define('DB_HOST', getenv('FP_DB_HOST') ?: 'localhost');
+defined('DB_USER') or define('DB_USER', getenv('FP_DB_USER') ?: 'root');
+defined('DB_PASS') or define('DB_PASS', getenv('FP_DB_PASS') ?: '');
+defined('DB_NAME') or define('DB_NAME', getenv('FP_DB_NAME') ?: 'food_paradise');
 
 // ----- Uploads --------------------------------------------------------------
 defined('UPLOAD_DIR') or define('UPLOAD_DIR', dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads');
@@ -25,7 +27,15 @@ defined('UPLOAD_URL') or define('UPLOAD_URL', 'uploads');
 defined('MAX_UPLOAD_BYTES') or define('MAX_UPLOAD_BYTES', 5 * 1024 * 1024); // 5 MB
 
 // ----- Application ----------------------------------------------------------
-defined('BASE_URL') or define('BASE_URL', ''); // e.g. '/food-paradise' when not at web root
+defined('BASE_URL') or define('BASE_URL', getenv('FP_BASE_URL') ?: ''); // e.g. '/food-paradise'
+
+// ----- Sessions / abuse protection -----------------------------------------
+defined('SESSION_NAME') or define('SESSION_NAME', 'FP_SESSION');
+defined('SESSION_IDLE_SECONDS') or define('SESSION_IDLE_SECONDS', 2 * 60 * 60); // 2 hours
+defined('LOGIN_WINDOW_SECONDS') or define('LOGIN_WINDOW_SECONDS', 15 * 60);
+defined('LOGIN_MAX_IDENTITY_ATTEMPTS') or define('LOGIN_MAX_IDENTITY_ATTEMPTS', 8);
+defined('LOGIN_MAX_IP_ATTEMPTS') or define('LOGIN_MAX_IP_ATTEMPTS', 25);
+defined('CONTACT_COOLDOWN_SECONDS') or define('CONTACT_COOLDOWN_SECONDS', 20);
 
 // Allowed recipe / gallery categories.
 defined('CATEGORIES') or define('CATEGORIES', [
@@ -54,3 +64,7 @@ defined('SERVICE_ICONS') or define('SERVICE_ICONS', [
     'fa-star'              => 'Premium',
     'fa-calendar-check'    => 'Booking / Planning',
 ]);
+
+// Optional social profiles shown in the footer. Add entries as
+// 'fa-brands fa-youtube' => ['label' => 'YouTube', 'url' => 'https://…'].
+defined('SOCIAL_LINKS') or define('SOCIAL_LINKS', []);

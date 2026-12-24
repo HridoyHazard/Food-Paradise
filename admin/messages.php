@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect(url('admin/messages.php'));
 }
 
-$page          = max(1, (int) ($_GET['page'] ?? 1));
+$page          = max(1, (int) input_str($_GET['page'] ?? 1));
 $perPage       = 25;
 $totalMessages = (int) db_val('SELECT COUNT(*) FROM contact_messages');
 $page          = min($page, max(1, (int) ceil($totalMessages / $perPage)));
@@ -63,10 +63,10 @@ require __DIR__ . '/includes/header.php';
         <b><?= e($m['subject']) ?></b>
         <span class="muted"><?= e($m['name']) ?> &lt;<a href="mailto:<?= e($m['email']) ?>"><?= e($m['email']) ?></a>&gt;</span>
         <time><?= e(date('M j, Y H:i', strtotime($m['created_at']))) ?></time>
-        <?php if (!$m['is_read']): ?><span class="pill" style="font-size:.7rem;">New</span><?php endif; ?>
+        <?php if (!$m['is_read']): ?><span class="pill pill--xs">New</span><?php endif; ?>
       </div>
       <p><?= nl2br(e($m['message'])) ?></p>
-      <div class="actions" style="display:flex;gap:.5rem;flex-wrap:wrap;">
+      <div class="actions">
         <?php if ($m['is_read']): ?>
           <form method="POST"><?= csrf_field() ?><input type="hidden" name="do" value="unread"><input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
             <button class="btn btn--ghost btn--sm" type="submit"><i class="fa-solid fa-envelope"></i> Mark Unread</button></form>

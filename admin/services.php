@@ -8,7 +8,7 @@ require_admin();
 require_upgraded();
 
 $action = input_str($_GET['action'] ?? 'list');
-$id     = (int) ($_GET['id'] ?? 0);
+$id     = (int) input_str($_GET['id'] ?? 0);
 
 /* ----------------------------- Write actions ----------------------------- */
 
@@ -157,7 +157,7 @@ $form = ($action === 'new' || $editing)
     ? array_merge($editing ?? [], form_stash_get('admin_service'))
     : [];
 
-$page      = max(1, (int) ($_GET['page'] ?? 1));
+$page      = max(1, (int) input_str($_GET['page'] ?? 1));
 $perPage   = 20;
 $like      = $q !== '' ? '%' . like_escape($q) . '%' : null;
 $whereSql  = $like !== null ? "WHERE s.title LIKE ? ESCAPE '!' OR s.provider LIKE ? ESCAPE '!' OR s.description LIKE ? ESCAPE '!'" : '';
@@ -247,7 +247,7 @@ require __DIR__ . '/includes/header.php';
                    data-preview="serviceImagePreview">
             <p class="form-hint">JPG, PNG, WEBP or GIF, up to <?= (int) (MAX_UPLOAD_BYTES / 1048576) ?> MB. Landscape photos (around 16:10) look best. Without a photo the selected icon is shown on the card.</p>
             <?php if ($editing && trim((string) $editing['image']) !== ''): ?>
-              <label class="checkbox-label" style="margin-top:.5rem;">
+              <label class="checkbox-label checkbox-label--spaced">
                 <input type="checkbox" name="remove_image" value="1"> Remove current photo (use the icon instead)
               </label>
             <?php endif; ?>
@@ -262,7 +262,7 @@ require __DIR__ . '/includes/header.php';
         </label>
       </div>
 
-      <div class="form-group full" style="margin-bottom:0;">
+      <div class="form-group full form-group--actions">
         <button type="submit" class="btn btn--primary"><i class="fa-solid fa-floppy-disk"></i> <?= $editing ? 'Update Service' : 'Create Service' ?></button>
       </div>
     </form>
@@ -273,8 +273,8 @@ require __DIR__ . '/includes/header.php';
   <div class="panel">
     <div class="panel__head">
       <h2>All Services (<?= $totalRows ?>)</h2>
-      <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
-        <form method="GET" class="search-box" style="flex:0 1 240px;" role="search">
+      <div class="panel__actions">
+        <form method="GET" class="search-box search-box--admin" role="search">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search services…" aria-label="Search services">
         </form>
@@ -295,9 +295,9 @@ require __DIR__ . '/includes/header.php';
             <td><?= (int) $s['id'] ?></td>
             <td>
               <?php if (trim((string) $s['image']) !== ''): ?>
-                <img class="thumb" src="<?= e(image_url($s['image'])) ?>" alt="">
+                <img class="thumb" src="<?= e(image_url($s['image'])) ?>"<?= image_srcset($s['image']) ?> sizes="64px" alt="" width="64" height="48" loading="lazy" decoding="async">
               <?php else: ?>
-                <span class="admin-icon-tile"><i class="fa-solid <?= e(service_icon($s['icon'])) ?>"></i></span>
+                <span class="admin-icon-tile"><i class="fa-solid <?= e(service_icon($s['icon'])) ?>" aria-hidden="true"></i></span>
               <?php endif; ?>
             </td>
             <td>
@@ -306,7 +306,7 @@ require __DIR__ . '/includes/header.php';
               <?php else: ?>
                 <?= e($s['title']) ?>
               <?php endif; ?>
-              <?php if ($s['duration'] !== ''): ?><br><span class="muted" style="font-size:.8rem;"><?= e($s['duration']) ?></span><?php endif; ?>
+              <?php if ($s['duration'] !== ''): ?><br><span class="muted table-note"><?= e($s['duration']) ?></span><?php endif; ?>
             </td>
             <td><?= $s['provider'] !== '' ? e($s['provider']) : '<span class="muted">—</span>' ?></td>
             <td><?= e(format_price($s['price'])) ?></td>
@@ -318,7 +318,7 @@ require __DIR__ . '/includes/header.php';
             <td>
               <div class="actions">
                 <a class="btn btn--ghost btn--sm" href="<?= url('admin/services.php?action=edit&id=' . (int) $s['id']) ?>"><i class="fa-solid fa-pen"></i> Edit</a>
-                <form method="POST" style="display:inline;">
+                <form method="POST" class="inline-form">
                   <?= csrf_field() ?>
                   <input type="hidden" name="do" value="toggle">
                   <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
@@ -327,7 +327,7 @@ require __DIR__ . '/includes/header.php';
                     <?= (int) $s['is_active'] === 1 ? 'Hide' : 'Show' ?>
                   </button>
                 </form>
-                <form method="POST" data-confirm="Delete service “<?= e($s['title']) ?>” and all of its bookings? This cannot be undone." style="display:inline;">
+                <form method="POST" class="inline-form" data-confirm="Delete service “<?= e($s['title']) ?>” and all of its bookings? This cannot be undone.">
                   <?= csrf_field() ?>
                   <input type="hidden" name="do" value="delete">
                   <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">

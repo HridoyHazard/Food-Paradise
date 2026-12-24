@@ -52,6 +52,8 @@ if ($related && $user) {
 $pageTitle = $recipe['title'];
 $metaDescription = excerpt((string) ($recipe['description'] ?? ''), 30);
 $activeNav = 'recipes';
+$preloadImage = $recipe['image'];
+$preloadSizes = '(max-width: 991px) 92vw, 560px';
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -67,7 +69,9 @@ require __DIR__ . '/includes/header.php';
 
     <div class="recipe-hero">
       <div class="recipe-hero__image reveal">
-        <img src="<?= e(image_url($recipe['image'])) ?>" alt="<?= e($recipe['title']) ?>" fetchpriority="high" decoding="async">
+        <img src="<?= e(image_url($recipe['image'])) ?>"<?= image_srcset($recipe['image']) ?>
+             sizes="(max-width: 991px) 92vw, 560px" alt="<?= e($recipe['title']) ?>"
+             width="800" height="600" fetchpriority="high" decoding="async">
       </div>
       <div class="reveal">
         <span class="eyebrow"><?= e($recipe['category']) ?></span>
@@ -76,16 +80,16 @@ require __DIR__ . '/includes/header.php';
 
         <div class="recipe-hero__meta">
           <?php if (!empty($recipe['prep_time'])): ?>
-            <div class="meta-tile"><i class="fa-regular fa-clock"></i><b><?= (int) $recipe['prep_time'] ?> min</b><span>Prep</span></div>
+            <div class="meta-tile"><i class="fa-regular fa-clock" aria-hidden="true"></i><b><?= (int) $recipe['prep_time'] ?> min</b><span>Prep</span></div>
           <?php endif; ?>
           <?php if (!empty($recipe['cook_time'])): ?>
-            <div class="meta-tile"><i class="fa-solid fa-fire"></i><b><?= (int) $recipe['cook_time'] ?> min</b><span>Cook</span></div>
+            <div class="meta-tile"><i class="fa-solid fa-fire" aria-hidden="true"></i><b><?= (int) $recipe['cook_time'] ?> min</b><span>Cook</span></div>
           <?php endif; ?>
           <?php if (!empty($recipe['servings'])): ?>
-            <div class="meta-tile"><i class="fa-solid fa-utensils"></i><b><?= (int) $recipe['servings'] ?></b><span>Serves</span></div>
+            <div class="meta-tile"><i class="fa-solid fa-utensils" aria-hidden="true"></i><b><?= (int) $recipe['servings'] ?></b><span>Serves</span></div>
           <?php endif; ?>
-          <div class="meta-tile"><i class="fa-solid fa-gauge-simple-high"></i><b><?= e($recipe['difficulty'] ?: '—') ?></b><span>Level</span></div>
-          <div class="meta-tile"><i class="fa-regular fa-eye"></i><b><?= number_format((int) $recipe['views']) ?></b><span>Views</span></div>
+          <div class="meta-tile"><i class="fa-solid fa-gauge-simple-high" aria-hidden="true"></i><b><?= e($recipe['difficulty'] ?: '—') ?></b><span>Level</span></div>
+          <div class="meta-tile"><i class="fa-regular fa-eye" aria-hidden="true"></i><b><?= number_format((int) $recipe['views']) ?></b><span>Views</span></div>
         </div>
 
         <div class="recipe-actions">
@@ -99,13 +103,13 @@ require __DIR__ . '/includes/header.php';
           <?php $articleUrl = safe_url($recipe['article_url'] ?? ''); ?>
           <?php if ($articleUrl !== ''): ?>
             <a class="btn btn--ghost" href="<?= e($articleUrl) ?>" target="_blank" rel="noopener noreferrer">
-              <i class="fa-regular fa-newspaper"></i> Read Article
+              <i class="fa-regular fa-newspaper" aria-hidden="true"></i> Read Article
             </a>
           <?php endif; ?>
           <?php $videoUrl = safe_url($recipe['video_url'] ?? ''); ?>
           <?php if ($videoUrl !== ''): ?>
             <a class="btn btn--ghost" href="<?= e($videoUrl) ?>" target="_blank" rel="noopener noreferrer">
-              <i class="fa-brands fa-youtube"></i> Watch Video
+              <i class="fa-brands fa-youtube" aria-hidden="true"></i> Watch Video
             </a>
           <?php endif; ?>
         </div>

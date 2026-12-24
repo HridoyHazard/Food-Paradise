@@ -46,7 +46,13 @@ function column_exists(string $table, string $column): bool
     return (bool) db_val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND column_name = ?', [DB_NAME, $table, $column]);
 }
 
+function index_exists(string $table, string $index): bool
+{
+    return (bool) db_val('SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = ? AND table_name = ? AND index_name = ?', [DB_NAME, $table, $index]);
+}
+
 header('Content-Type: text/html; charset=utf-8');
+header('X-Robots-Tag: noindex, nofollow');
 
 /* ---------- Access control ----------------------------------------------
  * - If an admin already exists, only that admin (signed in) may re-run.
@@ -121,6 +127,23 @@ if (!column_exists('users', 'created_at')) {
 }
 // Backfill empty created_at values.
 db_exec("UPDATE users SET created_at = NOW() WHERE created_at = '0000-00-00 00:00:00' OR created_at IS NULL");
+
+/* ---------- Step 1b: persistent sign-in throttling ---------- */
+if (!table_exists('login_attempts')) {
+    db()->query(
+        'CREATE TABLE login_attempts (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            identity_hash CHAR(64) NOT NULL,
+            ip_hash CHAR(64) NOT NULL,
+            attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_identity_time (identity_hash, attempted_at),
+            INDEX idx_ip_time (ip_hash, attempted_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $step('Created <code>login_attempts</code> table for persistent brute-force protection.');
+} else {
+    $step('Login throttling table already exists — skipped.');
+}
 
 /* ---------- Step 2: recipes table ---------- */
 if (!table_exists('recipes')) {
@@ -201,6 +224,10 @@ if (!table_exists('contact_messages')) {
     $step('Created <code>contact_messages</code> table (the contact form now works).');
 } else {
     $step('Contact messages table already exists — skipped.');
+}
+if (!index_exists('contact_messages', 'idx_read_created')) {
+    db()->query('ALTER TABLE contact_messages ADD INDEX idx_read_created (is_read, created_at)');
+    $step('Added inbox index for faster unread/message queries.');
 }
 
 /* ---------- Step 6: services table (public Services page + admin CRUD) ---------- */
@@ -308,6 +335,10 @@ if (!column_exists('service_bookings', 'rescheduled_at')) {
     db()->query('ALTER TABLE service_bookings ADD COLUMN rescheduled_at DATETIME NULL DEFAULT NULL AFTER updated_at');
     $step('Added <code>rescheduled_at</code> column to <code>service_bookings</code> (tracks date changes awaiting approval).');
 }
+if (!index_exists('service_bookings', 'idx_booking_lookup')) {
+    db()->query('ALTER TABLE service_bookings ADD INDEX idx_booking_lookup (service_id, user_id, booking_date, time_slot, status)');
+    $step('Added booking lookup index for duplicate checks and member schedules.');
+}
 
 /* ---------- Step 8: seed content into empty tables ---------- */
 $seed = require __DIR__ . '/includes/seed-data.php';
@@ -371,7 +402,7 @@ if ($adminCount === 0) {
                     . 'administrator instead.');
             }
             // Default: create a dedicated admin with a random password.
-            $password = bin2hex(random_bytes(6)); // hex — safe to embed unescaped
+            $password = bin2hex(random_bytes(8)); // 64-bit hex — safe to embed unescaped
             $adminUsername = 'admin';
             $adminEmail    = 'admin@foodparadise.local';
             if (db_one('SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1', [$adminUsername, $adminEmail])) {

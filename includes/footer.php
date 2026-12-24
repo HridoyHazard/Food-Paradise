@@ -8,12 +8,18 @@
         <span class="brand__name">Food<em>Paradise</em></span>
       </a>
       <p>Recipes, articles and food culture from around the world — helping you cook delicious meals with less stress and more joy.</p>
-      <div class="social-links">
-        <a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
-        <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
-        <a href="#" aria-label="Twitter"><i class="fa-brands fa-twitter"></i></a>
-        <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
-      </div>
+      <?php if (SOCIAL_LINKS): ?>
+        <div class="social-links">
+          <?php foreach (SOCIAL_LINKS as $icon => $social): ?>
+            <?php $socialUrl = safe_url($social['url'] ?? ''); ?>
+            <?php if ($socialUrl !== ''): ?>
+              <a href="<?= e($socialUrl) ?>" aria-label="<?= e($social['label'] ?? 'Social profile') ?>" target="_blank" rel="noopener noreferrer">
+                <i class="<?= e($icon) ?>" aria-hidden="true"></i>
+              </a>
+            <?php endif; ?>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
     </div>
 
     <nav class="site-footer__col" aria-label="Explore">
@@ -35,8 +41,8 @@
 
     <div class="site-footer__col">
       <h3>Contact</h3>
-      <p><i class="fa-solid fa-phone"></i> +880 099 999 999</p>
-      <p><i class="fa-solid fa-envelope"></i> paradisefood@gmail.com</p>
+      <p><i class="fa-solid fa-phone"></i> <a href="tel:+880099999999">+880 099 999 999</a></p>
+      <p><i class="fa-solid fa-envelope"></i> <a href="mailto:paradisefood@gmail.com">paradisefood@gmail.com</a></p>
       <p><i class="fa-solid fa-location-dot"></i> Sylhet, Bangladesh</p>
     </div>
   </div>
@@ -50,7 +56,6 @@
 
 <button class="to-top" id="toTop" type="button" aria-label="Back to top"><i class="fa-solid fa-chevron-up"></i></button>
 
-<script>window.FP_BASE_URL = <?= json_encode(BASE_URL ?: '') ?>;</script>
-<script src="<?= url('js/main.js') ?>" defer></script>
+<script src="<?= e(asset_url('js/main.js')) ?>" defer></script>
 </body>
 </html>

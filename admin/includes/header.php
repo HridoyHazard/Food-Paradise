@@ -22,20 +22,22 @@ $unread          = (int) ($adminBadges['unread'] ?? 0);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($pageTitle) ?> &middot; Admin &middot; <?= e(APP_NAME) ?></title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#B54A33">
 <link rel="icon" type="image/png" href="<?= url('img/logo1.png') ?>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="<?= url('css/style.css') ?>">
-<link rel="stylesheet" href="<?= url('css/admin.css') ?>">
+<link rel="preload" as="font" type="font/woff2" href="<?= url('assets/fonts/playfair-display-latin.woff2') ?>" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="<?= url('assets/fonts/poppins-400-latin.woff2') ?>" crossorigin>
+<link rel="stylesheet" href="<?= e(asset_url('css/fonts.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('assets/vendor/fontawesome/css/all.min.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('css/style.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('css/admin.css')) ?>">
 </head>
-<body class="admin-body">
+<body class="admin-body" data-base-url="<?= e(BASE_URL) ?>">
 
+<a class="skip-link" href="#adminMain">Skip to dashboard content</a>
 <div class="admin-shell">
 
-  <aside class="admin-sidebar" id="adminSidebar">
-    <button type="button" class="admin-sidebar__close" id="adminSidebarClose" aria-label="Close menu">
+  <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
+    <button type="button" class="admin-sidebar__close" id="adminSidebarClose" aria-label="Close navigation menu">
       <i class="fa-solid fa-xmark"></i>
     </button>
     <a href="<?= url('admin/index.php') ?>" class="brand">
@@ -66,17 +68,18 @@ $unread          = (int) ($adminBadges['unread'] ?? 0);
       </form>
     </div>
   </aside>
+  <button type="button" class="admin-overlay" id="adminOverlay" aria-label="Close navigation menu" tabindex="-1"></button>
 
   <div class="admin-main">
     <header class="admin-topbar">
-      <button class="admin-menu-toggle" id="adminMenuToggle" type="button" aria-label="Toggle sidebar" aria-expanded="false">
+      <button class="admin-menu-toggle" id="adminMenuToggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="adminSidebar">
         <i class="fa-solid fa-bars"></i>
       </button>
       <h1><?= e($pageTitle) ?></h1>
-      <div class="admin-topbar__user">
-        <i class="fa-solid fa-circle-user"></i> <?= e($adminUser['username']) ?>
-      </div>
+      <a class="admin-topbar__user" href="<?= url('profile.php') ?>" title="Open your profile" aria-label="Open your profile">
+        <i class="fa-solid fa-circle-user" aria-hidden="true"></i> <span class="admin-topbar__name"><?= e($adminUser['username']) ?></span>
+      </a>
     </header>
 
-    <main class="admin-content">
+    <main class="admin-content" id="adminMain" tabindex="-1">
       <div class="flash-wrap"><?= flash_render() ?></div>
