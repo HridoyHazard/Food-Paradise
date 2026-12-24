@@ -79,7 +79,7 @@ Built with plain **PHP + MySQL** (no framework) on the front end with hand-craft
 ### Fresh install
 1. Copy the project into your web root (e.g. `htdocs/food-paradise`).
 2. Create the database by importing **`food_paradise.sql`** in phpMyAdmin (or `mysql -u root < food_paradise.sql`).
-3. If your DB credentials differ from `root` / empty password, or the site lives in a sub-folder, set environment variables (`FP_DB_HOST`, `FP_DB_USER`, `FP_DB_PASS`, `FP_DB_NAME`, `FP_BASE_URL`) or create a git-ignored `includes/config.local.php`:
+3. If your DB credentials differ from `root` / empty password, or the site lives in a sub-folder, set environment variables (`FP_DB_HOST`, `FP_DB_USER`, `FP_DB_PASS`, `FP_DB_NAME`, `FP_BASE_URL`) or copy `includes/config.local.example.php` to the git-ignored `includes/config.local.php`:
    ```php
    <?php
    define('DB_USER', 'your_user');

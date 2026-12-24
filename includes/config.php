@@ -2,8 +2,8 @@
 /**
  * Food Paradise — central configuration.
  *
- * Copy this file to config.local.php to override any setting without
- * touching the committed defaults (config.local.php is git-ignored).
+ * Copy config.local.example.php to config.local.php to override any setting
+ * without touching the committed defaults (config.local.php is git-ignored).
  */
 
 defined('APP_NAME') or define('APP_NAME', 'Food Paradise');
